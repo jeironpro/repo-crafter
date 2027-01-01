@@ -93,17 +93,7 @@
         tarjetas.forEach(tarjeta => tarjeta.classList.add("is-in"));
     }
 
-    // ── Acordeón en pantallas estrechas ──────────────────────
-    const mqEstrecha = window.matchMedia("(max-width: 768px)");
-    tarjetas.forEach(tarjeta => {
-        const cabecera = tarjeta.querySelector(".tarjeta-header");
-        if (!cabecera) return;
-        cabecera.addEventListener("click", evento => {
-            if (!mqEstrecha.matches) return;
-            if (evento.target.closest("button, a, input, label, form")) return;
-            tarjeta.classList.toggle("expandido");
-        });
-    });
+    // El acordeón móvil lo gestiona tabs.js.
 
     // ── Atajos de teclado ────────────────────────────────────
     function escribiendo(evento) {
