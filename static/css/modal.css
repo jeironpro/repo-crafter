@@ -18,7 +18,7 @@
   width: min(27rem, 100%);
   max-height: min(85vh, 100%);
   overflow-y: auto;
-  background: linear-gradient(180deg, var(--ui-surface-2), var(--ui-surface-solid));
+  background: var(--ui-surface);
   border: 1px solid var(--ui-border-strong);
   border-radius: var(--ui-radius);
   box-shadow: var(--ui-shadow), 0 0 0 1px oklch(50% 0.15 150 / 0.08);

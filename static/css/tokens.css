@@ -92,16 +92,16 @@
   --ui-border-strong: oklch(84% 0.012 95);
   --ui-ink:           oklch(23% 0.014 260);
   --ui-ink-2:         oklch(40% 0.014 260);
-  --ui-muted:         oklch(53% 0.012 260);
+  --ui-muted:         oklch(50% 0.014 260);
 
-  --ui-accent:        oklch(50% 0.150 150);
-  --ui-accent-deep:   oklch(43% 0.140 150);
+  --ui-accent:        oklch(46% 0.140 150);
+  --ui-accent-deep:   oklch(40% 0.130 150);
   --ui-cyan:          oklch(48% 0.140 245);
   --ui-violet:        oklch(48% 0.170 295);
   --ui-rose:          oklch(52% 0.200 20);
-  --ui-amber:         oklch(56% 0.140 75);
+  --ui-amber:         oklch(49% 0.130 75);
 
-  --ui-accent-soft:   oklch(50% 0.150 150 / 0.11);
+  --ui-accent-soft:   oklch(46% 0.140 150 / 0.11);
   --ui-cyan-soft:     oklch(48% 0.140 245 / 0.10);
   --ui-violet-soft:   oklch(48% 0.170 295 / 0.10);
   --ui-rose-soft:     oklch(52% 0.200 20 / 0.12);

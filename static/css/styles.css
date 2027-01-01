@@ -20,6 +20,7 @@ body {
 }
 
 img, svg { display: block; max-width: 100%; }
+input::placeholder, textarea::placeholder { color: var(--ui-muted); opacity: 1; }
 ::selection { background: oklch(50% 0.15 150 / 0.20); color: var(--ui-ink); }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
@@ -240,7 +241,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   font-size: 9px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: oklch(64% 0.01 95);
+  color: oklch(53% 0.012 260);
   white-space: nowrap;
 }
 .form-logout { margin-top: 0.6rem; }
@@ -560,7 +561,7 @@ main {
   top: 0.78rem;
   font-family: var(--font-ui-mono);
   font-size: 10px;
-  color: oklch(66% 0.01 95);
+  color: oklch(53% 0.012 260);
   pointer-events: none;
 }
 .tarjeta-nombre {
@@ -666,7 +667,7 @@ form[action*="crea_elimina_pagina"] .visibilidad input:checked + .deslizante::af
   flex-wrap: wrap;
   gap: 1px;
   margin-left: auto;
-  opacity: 0.55;
+  opacity: 1;
   transition: opacity 120ms ease;
 }
 .tarjeta-repo:hover .botones,
@@ -775,7 +776,7 @@ footer {
   font-size: 9.5px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: oklch(58% 0.012 260);
+  color: var(--ui-muted);
 }
 .footer__hash { margin-left: auto; }
 
