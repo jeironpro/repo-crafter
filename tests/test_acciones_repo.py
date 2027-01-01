@@ -55,7 +55,9 @@ def test_guarda_about_error(cliente, respuesta_fake, flashes):
     with patch("github_api.requests.patch", return_value=respuesta_fake(status_code=422)):
         cliente.post("/about/repo-uno", data={"descripcion-about": "Hola"})
 
-    assert flashes()[-1] == ("error", "No se pudo actualizar el about de 'repo-uno'")
+    categoria, mensaje = flashes()[-1]
+    assert categoria == "error"
+    assert mensaje.startswith("No se pudo actualizar el about de 'repo-uno'")
 
 
 def test_pull_repo_exito(cliente, tmp_path, monkeypatch, flashes):

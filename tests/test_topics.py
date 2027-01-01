@@ -30,7 +30,9 @@ def test_guarda_topics_reporta_error_de_api(cliente, respuesta_fake, flashes):
     with patch("github_api.actualizar_topics", return_value=respuesta_fake(status_code=422)):
         cliente.post("/topics/repo-uno", data={"topics": "flask"})
 
-    assert ("error", "No se pudieron actualizar los topics de 'repo-uno'") in flashes()
+    categoria, mensaje = flashes()[-1]
+    assert categoria == "error"
+    assert mensaje.startswith("No se pudieron actualizar los topics de 'repo-uno'")
 
 
 def test_guarda_topics_valida_nombre(cliente):

@@ -90,7 +90,10 @@ def test_commit_repo_exige_archivos(cliente, flashes):
     assert flashes()[-1] == ("error", "Debes seleccionar al menos un archivo")
 
 
-def test_push_repo_reporta_error(cliente, flashes):
+def test_push_repo_reporta_error(cliente, tmp_path, monkeypatch, flashes):
+    (tmp_path / "publico" / "repo-uno").mkdir(parents=True)
+    monkeypatch.setattr("app.CARPETA_REPOS", tmp_path)
+
     with patch("git_ops.subprocess.run") as run_mock:
         run_mock.return_value.returncode = 1
         respuesta = cliente.post("/push_repo/publico/repo-uno")
@@ -101,7 +104,10 @@ def test_push_repo_reporta_error(cliente, flashes):
     assert "Error al actualizar" in mensaje
 
 
-def test_crea_tag_comprueba_resultados(cliente, flashes):
+def test_crea_tag_comprueba_resultados(cliente, tmp_path, monkeypatch, flashes):
+    (tmp_path / "publico" / "repo-uno").mkdir(parents=True)
+    monkeypatch.setattr("app.CARPETA_REPOS", tmp_path)
+
     with patch("git_ops.subprocess.run") as run_mock:
         run_mock.return_value.returncode = 0
         datos = {"version-tag": "v1.0", "mensaje-tag": "release"}
@@ -132,6 +138,116 @@ def test_obtener_repos_y_templates_usan_cache(respuesta_fake):
         github_api.obtener_repos()
         github_api.obtener_templates_gitignore()
         assert len(llamadas) == 3
+
+
+def test_index_devuelve_503_si_falla_la_api(cliente):
+    with patch("github_api.obtener_repos", side_effect=RuntimeError("Error 500: fallo")):
+        respuesta = cliente.get("/")
+    assert respuesta.status_code == 503
+
+
+def test_validar_nombre_rechaza_puntos_y_guion(cliente):
+    assert cliente.get("/archivos/..").status_code == 404
+    assert cliente.get("/archivos/-repo").status_code == 404
+
+
+def test_crea_repo_rechaza_gitignore_no_valido(cliente, flashes):
+    with patch("github_api.obtener_templates_gitignore", return_value=["Python"]), \
+         patch("git_ops.crear_repo") as crear:
+        cliente.post("/crea_repo", data={"nombre": "repo-uno", "gitignore": "../otro"})
+    crear.assert_not_called()
+    assert flashes()[-1] == ("error", "El template de .gitignore seleccionado no es válido")
+
+
+def test_crea_tag_rechaza_version_invalida(cliente, tmp_path, monkeypatch, flashes):
+    (tmp_path / "publico" / "repo-uno").mkdir(parents=True)
+    monkeypatch.setattr("app.CARPETA_REPOS", tmp_path)
+
+    with patch("git_ops.subprocess.run") as run_mock:
+        cliente.post("/crea_tag/publico/repo-uno", data={"version-tag": "--upload-pack=mal", "mensaje-tag": "x"})
+
+    run_mock.assert_not_called()
+    assert flashes()[-1][0] == "error"
+    assert "Versión inválida" in flashes()[-1][1]
+
+
+def test_commit_repo_exige_mensaje(cliente, flashes):
+    cliente.post("/commit_repo/publico/repo-uno", data={"archivos": ["README.md"]})
+    assert flashes()[-1] == ("error", "Debes escribir un mensaje para el commit")
+
+
+def test_commit_repo_rechaza_archivos_como_opcion(cliente, tmp_path, monkeypatch, flashes):
+    (tmp_path / "publico" / "repo-uno").mkdir(parents=True)
+    monkeypatch.setattr("app.CARPETA_REPOS", tmp_path)
+
+    with patch("git_ops.estado_archivos", return_value=[{"estado": "M", "archivo": "README.md"}]):
+        cliente.post("/commit_repo/publico/repo-uno", data={"archivos": ["--all"], "mensaje-commit": "cambio"})
+
+    assert flashes()[-1][0] == "error"
+
+
+def test_elimina_repo_tolera_respuesta_no_json(cliente, flashes):
+    class RespuestaSinJson:
+        status_code = 502
+        text = "<html>Bad Gateway</html>"
+
+        def json(self):
+            raise ValueError("no es json")
+
+    with patch("github_api.eliminar_repo", return_value=RespuestaSinJson()):
+        cliente.post("/elimina_repo/repo-uno")
+
+    assert flashes()[-1][0] == "error"
+    assert "Error 502" in flashes()[-1][1]
+
+
+def test_invalidar_repo_borra_todas_sus_claves(respuesta_fake):
+    def get_falso(url, **kwargs):
+        if url.startswith("https://api.github.com/user/repos"):
+            pagina = kwargs["params"].get("page", 1)
+            return respuesta_fake(datos=[{"name": "repo-uno"}] if pagina == 1 else [])
+        if "/languages" in url:
+            return respuesta_fake(datos={"Python": 10})
+        return respuesta_fake(datos={"type": "file", "content": ""})
+
+    with patch("github_api.requests.get", side_effect=get_falso):
+        github_api.obtener_repos()
+        github_api.obtener_lenguajes("repo-uno")
+        github_api.obtener_lenguajes("repo-dos")
+        github_api.obtener_contenido("repo-uno", "")
+        github_api.obtener_contenido("repo-uno", "src/main.py")
+        github_api.obtener_contenido("repo-uno-extra", "README.md")
+
+    github_api.invalidar_repo("repo-uno")
+
+    assert "repos" not in github_api._cache
+    assert "lenguajes:repo-uno" not in github_api._cache
+    assert "contenido:repo-uno:" not in github_api._cache
+    assert "contenido:repo-uno:src/main.py" not in github_api._cache
+    # Las claves de otros repos (incluido uno con prefijo parecido) se conservan
+    assert "lenguajes:repo-dos" in github_api._cache
+    assert "contenido:repo-uno-extra:README.md" in github_api._cache
+
+
+def test_cambia_nombre_invalida_cache_del_repo_antiguo(cliente, respuesta_fake, flashes):
+    def get_falso(url, **kwargs):
+        if "/languages" in url:
+            return respuesta_fake(datos={"Python": 10})
+        return respuesta_fake(datos={"type": "file", "content": ""})
+
+    with patch("github_api.requests.get", side_effect=get_falso):
+        github_api.obtener_lenguajes("repo-uno")
+        github_api.obtener_contenido("repo-uno", "README.md")
+        github_api.obtener_lenguajes("repo-dos")
+
+    with patch("github_api.requests.patch", return_value=respuesta_fake(status_code=200)), \
+         patch("github_api.limpiar_cache"):
+        cliente.post("/cambia_nombre/repo-uno", data={"nuevo-nombre": "repo-nuevo"})
+
+    assert flashes()[-1] == ("success", "Repositorio renombrado correctamente")
+    assert "lenguajes:repo-uno" not in github_api._cache
+    assert "contenido:repo-uno:README.md" not in github_api._cache
+    assert "lenguajes:repo-dos" in github_api._cache
 
 
 def test_limpiar_cache_fuerza_nuevas_peticiones(respuesta_fake):

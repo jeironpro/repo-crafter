@@ -1,4 +1,5 @@
 import os
+import secrets
 from pathlib import Path
 from datetime import datetime
 
@@ -9,6 +10,26 @@ load_dotenv()
 GITHUB_USER = os.getenv("GITHUB_USER")
 GITHUB_EMAIL = os.getenv("GITHUB_EMAIL")
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
+
+# Clave fija de sesiones/CSRF (si falta, se genera una aleatoria por arranque)
+SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+
+
+def validar_configuracion():
+    """Comprueba que las variables de GitHub estén definidas."""
+    faltan = [
+        nombre
+        for nombre, valor in (
+            ("GITHUB_USER", GITHUB_USER),
+            ("GITHUB_EMAIL", GITHUB_EMAIL),
+            ("GITHUB_TOKEN", GITHUB_TOKEN),
+        )
+        if not valor
+    ]
+    if faltan:
+        raise RuntimeError(
+            "Faltan variables de entorno: " + ", ".join(faltan) + ". Revísalas en el archivo .env"
+        )
 
 HOME = Path.home()
 CARPETA_REPOS = HOME / "Repositorios"
