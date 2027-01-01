@@ -9,15 +9,11 @@ on:
 jobs:
   pytest:
     runs-on: ubuntu-latest
-    env:
-      GITHUB_USER: usuario-ci
-      GITHUB_EMAIL: correo@ci.local
-      GITHUB_TOKEN: token-ci
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
