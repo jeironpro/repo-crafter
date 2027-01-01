@@ -56,6 +56,14 @@ def _mensaje_api(respuesta):
     return "Error desconocido"
 
 
+@app.errorhandler(github_api.LimiteAPIError)
+def manejar_limite_api(error):
+    if request.path.startswith(("/archivos/", "/archivo/", "/about_repo/", "/estado_repo/", "/tareas/")):
+        return {"error": str(error)}, 429
+    flash(str(error), "error")
+    return redirect("/")
+
+
 def ruta_repo(visibilidad, nombre):
     if visibilidad not in VISIBILIDADES:
         abort(404)

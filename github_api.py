@@ -18,6 +18,11 @@ CABECERAS = {
 # Tiempo máximo de espera de cada petición HTTP (segundos)
 TIMEOUT = 15
 
+# Reintentos ante fallos transitorios y límites de la API
+MAX_REINTENTOS = 3
+ESPERA_BASE = 1
+ESPERA_MAXIMA = 60
+
 # Límite de páginas al recorrer /user/repos (100 repos por página)
 MAX_PAGINAS = 100
 
@@ -27,6 +32,10 @@ NOMBRE_TEMPLATE_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 # TTL de la caché en memoria para lecturas de la API
 CACHE_TTL_SEGUNDOS = 300
 _cache = {}
+
+
+class LimiteAPIError(RuntimeError):
+    """La API de GitHub agotó su límite de peticiones para este usuario."""
 
 
 def limpiar_cache():
@@ -73,6 +82,97 @@ def _mensaje_error(respuesta):
     return datos.get("message", "Error desconocido")
 
 
+def _cabecera(respuesta, nombre):
+    cabeceras = getattr(respuesta, "headers", None) or {}
+    valor = cabeceras.get(nombre)
+    if valor is not None:
+        return valor
+    for clave, contenido in cabeceras.items():
+        if clave.lower() == nombre.lower():
+            return contenido
+    return None
+
+
+def _segundos_limite(respuesta):
+    """Devuelve los segundos de espera si la respuesta es un límite de API.
+
+    Devuelve None si la respuesta no es un límite de peticiones.
+    """
+    if respuesta.status_code not in (403, 429):
+        return None
+
+    retry_after = _cabecera(respuesta, "Retry-After")
+    if retry_after is not None:
+        try:
+            return max(0.0, float(retry_after))
+        except (TypeError, ValueError):
+            return float(ESPERA_MAXIMA)
+
+    restantes = _cabecera(respuesta, "X-RateLimit-Remaining")
+    reinicio = _cabecera(respuesta, "X-RateLimit-Reset")
+    if restantes is not None and str(restantes).strip() == "0":
+        if reinicio is not None:
+            try:
+                return max(0.0, float(reinicio) - time.time())
+            except (TypeError, ValueError):
+                return float(ESPERA_MAXIMA)
+        return 60.0
+
+    if respuesta.status_code == 429:
+        return 60.0
+
+    mensaje = _mensaje_error(respuesta).lower()
+    if "rate limit" in mensaje:
+        return 60.0
+
+    return None
+
+
+def _mensaje_limite(espera):
+    minutos = max(1, int(round(espera / 60)))
+    return (
+        "Se agotó el límite de peticiones de la API de GitHub. "
+        f"Vuelve a intentarlo en {minutos} minuto(s)."
+    )
+
+
+def _espera_backoff(intento):
+    return ESPERA_BASE * (2 ** intento)
+
+
+def _solicitar(metodo, url, **kwargs):
+    """Hace una petición a GitHub con reintentos y espera ante límites.
+
+    Reintenta errores de red, respuestas 5xx y límites de la API con espera
+    corta. Si el límite sigue agotado lanza LimiteAPIError con un aviso claro.
+    """
+    kwargs.setdefault("timeout", TIMEOUT)
+
+    for intento in range(MAX_REINTENTOS + 1):
+        try:
+            respuesta = getattr(requests, metodo)(url, **kwargs)
+        except requests.RequestException as error:
+            if intento < MAX_REINTENTOS:
+                time.sleep(_espera_backoff(intento))
+                continue
+            raise RuntimeError(f"No se pudo conectar con GitHub: {error}") from error
+
+        espera = _segundos_limite(respuesta)
+        if espera is not None:
+            if intento < MAX_REINTENTOS and espera <= ESPERA_MAXIMA:
+                time.sleep(max(espera, 1.0))
+                continue
+            raise LimiteAPIError(_mensaje_limite(espera))
+
+        if respuesta.status_code >= 500 and intento < MAX_REINTENTOS:
+            time.sleep(_espera_backoff(intento))
+            continue
+
+        return respuesta
+
+    raise RuntimeError("No se pudo completar la petición a GitHub")
+
+
 def url_repo(nombre):
     return f"https://api.github.com/repos/{GITHUB_USER}/{nombre}"
 
@@ -87,11 +187,11 @@ def obtener_repos():
     pagina = 1
 
     while pagina <= MAX_PAGINAS:
-        respuesta = requests.get(
+        respuesta = _solicitar(
+            "get",
             API_GITHUB,
             headers=CABECERAS,
             params={"per_page": 100, "page": pagina},
-            timeout=TIMEOUT,
         )
 
         if respuesta.status_code != 200:
@@ -115,8 +215,8 @@ def obtener_templates_gitignore():
 
     templates = []
     try:
-        respuesta = requests.get(GITIGNORE_REPO, timeout=TIMEOUT)
-    except requests.RequestException:
+        respuesta = _solicitar("get", GITIGNORE_REPO)
+    except RuntimeError:
         return templates
 
     if respuesta.status_code == 200:
@@ -134,8 +234,8 @@ def descargar_template(template):
     archivo = template if template.endswith(".gitignore") else f"{template}.gitignore"
     url = f"{GITIGNORE_REPO}/{quote(archivo, safe='')}"
     try:
-        respuesta = requests.get(url, timeout=TIMEOUT)
-    except requests.RequestException:
+        respuesta = _solicitar("get", url)
+    except RuntimeError:
         return ""
 
     if respuesta.status_code == 200:
@@ -150,32 +250,32 @@ def crear_repo_remoto(nombre, privado):
         "description": f"Proyecto {nombre} subido automáticamente.",
         "private": privado
     }
-    return requests.post(API_GITHUB, headers=CABECERAS, json=datos, timeout=TIMEOUT)
+    return _solicitar("post", API_GITHUB, headers=CABECERAS, json=datos)
 
 
 def renombrar_repo(nombre_actual, nuevo_nombre):
-    return requests.patch(
+    return _solicitar(
+        "patch",
         url_repo(nombre_actual),
         headers=CABECERAS,
         json={"name": nuevo_nombre},
-        timeout=TIMEOUT,
     )
 
 
 def cambiar_visibilidad_repo(nombre, privado):
-    return requests.patch(url_repo(nombre), headers=CABECERAS, json={"private": privado}, timeout=TIMEOUT)
+    return _solicitar("patch", url_repo(nombre), headers=CABECERAS, json={"private": privado})
 
 
 def eliminar_repo(nombre):
-    return requests.delete(url_repo(nombre), headers=CABECERAS, timeout=TIMEOUT)
+    return _solicitar("delete", url_repo(nombre), headers=CABECERAS)
 
 
 def actualizar_topics(nombre, topics):
-    return requests.put(
+    return _solicitar(
+        "put",
         f"{url_repo(nombre)}/topics",
         headers=CABECERAS,
         json={"names": topics},
-        timeout=TIMEOUT,
     )
 
 
@@ -184,11 +284,11 @@ def actualizar_about(nombre, descripcion, web):
 
     Una cadena vacía limpia el campo correspondiente en GitHub.
     """
-    return requests.patch(
+    return _solicitar(
+        "patch",
         url_repo(nombre),
         headers=CABECERAS,
         json={"description": descripcion, "homepage": web},
-        timeout=TIMEOUT,
     )
 
 
@@ -203,7 +303,7 @@ def obtener_lenguajes(nombre):
     if en_cache is not None:
         return en_cache
 
-    respuesta = requests.get(f"{url_repo(nombre)}/languages", headers=CABECERAS, timeout=TIMEOUT)
+    respuesta = _solicitar("get", f"{url_repo(nombre)}/languages", headers=CABECERAS)
     if respuesta.status_code != 200:
         raise RuntimeError(f"Error {respuesta.status_code}: {_mensaje_error(respuesta)}")
 
@@ -213,7 +313,7 @@ def obtener_lenguajes(nombre):
 
 
 def estado_pagina(nombre):
-    return requests.get(f"{url_repo(nombre)}/pages", headers=CABECERAS, timeout=TIMEOUT)
+    return _solicitar("get", f"{url_repo(nombre)}/pages", headers=CABECERAS)
 
 
 TAMANIO_MAXIMO_ARCHIVO = 512 * 1024
@@ -232,7 +332,7 @@ def obtener_contenido(nombre, ruta=""):
     else:
         url = f"{url_repo(nombre)}/contents"
 
-    respuesta = requests.get(url, headers=CABECERAS, timeout=TIMEOUT)
+    respuesta = _solicitar("get", url, headers=CABECERAS)
     _a_cache(clave, respuesta)
     return respuesta
 
@@ -244,8 +344,8 @@ def crear_pagina(nombre, rama="main"):
             "path": "/"
         }
     }
-    return requests.post(f"{url_repo(nombre)}/pages", headers=CABECERAS, json=datos, timeout=TIMEOUT)
+    return _solicitar("post", f"{url_repo(nombre)}/pages", headers=CABECERAS, json=datos)
 
 
 def eliminar_pagina(nombre):
-    return requests.delete(f"{url_repo(nombre)}/pages", headers=CABECERAS, timeout=TIMEOUT)
+    return _solicitar("delete", f"{url_repo(nombre)}/pages", headers=CABECERAS)
