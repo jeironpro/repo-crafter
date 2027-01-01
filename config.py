@@ -11,6 +11,9 @@ GITHUB_USER = os.getenv("GITHUB_USER")
 GITHUB_EMAIL = os.getenv("GITHUB_EMAIL")
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 
+# Contraseña de acceso local a la interfaz (obligatoria)
+APP_PASSWORD = os.getenv("APP_PASSWORD")
+
 # Clave fija de sesiones/CSRF (si falta, se genera una aleatoria por arranque)
 SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
 
@@ -23,6 +26,7 @@ def validar_configuracion():
             ("GITHUB_USER", GITHUB_USER),
             ("GITHUB_EMAIL", GITHUB_EMAIL),
             ("GITHUB_TOKEN", GITHUB_TOKEN),
+            ("APP_PASSWORD", APP_PASSWORD),
         )
         if not valor
     ]

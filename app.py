@@ -1,4 +1,5 @@
 import base64
+import hmac
 import os
 import re
 import shutil
@@ -7,10 +8,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
-from flask import Flask, render_template, redirect, flash, request, abort, Response
+from flask import Flask, render_template, redirect, flash, request, abort, Response, session, url_for
 from flask_wtf import CSRFProtect
 
-from config import GITHUB_USER, CARPETA_REPOS, YEAR, SECRET_KEY, validar_configuracion
+from config import GITHUB_USER, CARPETA_REPOS, YEAR, SECRET_KEY, APP_PASSWORD, validar_configuracion
 import github_api
 import git_ops
 import resumen
@@ -22,6 +23,63 @@ app = Flask(__name__)
 app.secret_key = SECRET_KEY
 
 csrf = CSRFProtect(app)
+
+# Cookies de sesión solo accesibles por HTTP y sin envío entre sitios
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+)
+
+# Rutas accesibles sin iniciar sesión
+RUTAS_PUBLICAS = {"login", "static"}
+
+# Rutas que responden JSON: si no hay sesión devuelven 401 en vez de redirigir
+RUTAS_API = ("/archivos/", "/archivo/", "/about_repo/", "/estado_repo/")
+
+
+@app.before_request
+def exigir_sesion():
+    if request.endpoint in RUTAS_PUBLICAS or session.get("autenticado"):
+        return None
+
+    if request.path.startswith(RUTAS_API):
+        return {"error": "No autenticado"}, 401
+
+    if request.method == "GET" and request.path != "/resumen":
+        destino = request.full_path if request.query_string else request.path
+        return redirect(url_for("login", next=destino))
+
+    return redirect(url_for("login"))
+
+
+def _destino_seguro(destino):
+    if not destino or not destino.startswith("/") or destino.startswith("//"):
+        return "/"
+    return destino
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if session.get("autenticado"):
+        return redirect("/")
+
+    error = None
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        if hmac.compare_digest(password, APP_PASSWORD):
+            session.clear()
+            session["autenticado"] = True
+            return redirect(_destino_seguro(request.args.get("next")))
+        error = "Contraseña incorrecta"
+
+    return render_template("login.html", error=error), (401 if error else 200)
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
 
 # Validación de parámetros de ruta contra path traversal
 VISIBILIDADES = {"publico", "privado"}

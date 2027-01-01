@@ -23,6 +23,10 @@
             <span class="marca" aria-hidden="true"><span class="material-symbols-outlined">folder_open</span></span>
             <h1>Repo Crafter</h1>
             <span class="cabecera__hash">crear · clonar · commitear · enviar</span>
+            <form action="/logout" method="post" class="form-logout">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn--soft">Salir</button>
+            </form>
         </div>
     </header>
     <main id="contenido">

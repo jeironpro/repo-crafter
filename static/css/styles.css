@@ -645,6 +645,9 @@ footer {
 .footer__hash { margin-left: auto; color: var(--color-rule-2); }
 
 /* ── Responsive ──────────────────────────────────────────── */
+.form-logout { margin-left: 0.6rem; }
+.form-logout .btn { padding: 0.5rem 0.9rem; font-size: 0.82rem; }
+
 @media (max-width: 1080px) {
   .botones { gap: 0.3rem; }
 .boton-archivos, .boton-renombrar, .boton-topics, .boton-clonar, .boton-about, .boton-pull, .boton-fetch, .boton-confirmar, .boton-actualizar, .boton-taguear, .boton-eliminar {

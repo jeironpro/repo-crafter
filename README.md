@@ -48,6 +48,7 @@ Para utilizar esta aplicación, sigue estos pasos:
         - GITHUB_TOKEN=tu_token_aqui
         - GITHUB_USER=tu_usuario_de_github
         - GITHUB_EMAIL=tu_email_de_github
+        - APP_PASSWORD=una_contrasena_local (obligatoria; protege el acceso a la app)
         - SECRET_KEY=una_clave_larga_y_aleatoria (opcional; si falta se genera una por arranque)
 
 > **Nota:** el archivo `.env` está en `.gitignore`; no lo subas al repositorio.
@@ -60,7 +61,7 @@ Para utilizar esta aplicación, sigue estos pasos:
         - FLASK_DEBUG=1 python app.py
 
 ## Seguridad
-La aplicación no tiene autenticación: ejecuta acciones sobre tu cuenta de GitHub (incluido borrar repositorios). Úsala solo en local. Flask escucha en `127.0.0.1` por defecto; no la expongas en una red pública.
+La aplicación pide una contraseña local (`APP_PASSWORD` en `.env`) antes de mostrar la interfaz o atender cualquier endpoint. La sesión se guarda en una cookie `HttpOnly` y se cierra con el botón **Salir**. Aun así, Flask escucha en `127.0.0.1` por defecto; no la expongas en una red pública y usa una contraseña larga.
 
 ## Scripts de utilidad
 - `python buscar_readmes.py [--csv [RUTA]]`: busca en los README de todos tus repositorios la plantilla antigua del portafolio y lista las coincidencias. Con `--csv` las exporta a un archivo.
