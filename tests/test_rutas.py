@@ -201,6 +201,55 @@ def test_elimina_repo_tolera_respuesta_no_json(cliente, flashes):
     assert "Error 502" in flashes()[-1][1]
 
 
+def test_invalidar_repo_borra_todas_sus_claves(respuesta_fake):
+    def get_falso(url, **kwargs):
+        if url.startswith("https://api.github.com/user/repos"):
+            pagina = kwargs["params"].get("page", 1)
+            return respuesta_fake(datos=[{"name": "repo-uno"}] if pagina == 1 else [])
+        if "/languages" in url:
+            return respuesta_fake(datos={"Python": 10})
+        return respuesta_fake(datos={"type": "file", "content": ""})
+
+    with patch("github_api.requests.get", side_effect=get_falso):
+        github_api.obtener_repos()
+        github_api.obtener_lenguajes("repo-uno")
+        github_api.obtener_lenguajes("repo-dos")
+        github_api.obtener_contenido("repo-uno", "")
+        github_api.obtener_contenido("repo-uno", "src/main.py")
+        github_api.obtener_contenido("repo-uno-extra", "README.md")
+
+    github_api.invalidar_repo("repo-uno")
+
+    assert "repos" not in github_api._cache
+    assert "lenguajes:repo-uno" not in github_api._cache
+    assert "contenido:repo-uno:" not in github_api._cache
+    assert "contenido:repo-uno:src/main.py" not in github_api._cache
+    # Las claves de otros repos (incluido uno con prefijo parecido) se conservan
+    assert "lenguajes:repo-dos" in github_api._cache
+    assert "contenido:repo-uno-extra:README.md" in github_api._cache
+
+
+def test_cambia_nombre_invalida_cache_del_repo_antiguo(cliente, respuesta_fake, flashes):
+    def get_falso(url, **kwargs):
+        if "/languages" in url:
+            return respuesta_fake(datos={"Python": 10})
+        return respuesta_fake(datos={"type": "file", "content": ""})
+
+    with patch("github_api.requests.get", side_effect=get_falso):
+        github_api.obtener_lenguajes("repo-uno")
+        github_api.obtener_contenido("repo-uno", "README.md")
+        github_api.obtener_lenguajes("repo-dos")
+
+    with patch("github_api.requests.patch", return_value=respuesta_fake(status_code=200)), \
+         patch("github_api.limpiar_cache"):
+        cliente.post("/cambia_nombre/repo-uno", data={"nuevo-nombre": "repo-nuevo"})
+
+    assert flashes()[-1] == ("success", "Repositorio renombrado correctamente")
+    assert "lenguajes:repo-uno" not in github_api._cache
+    assert "contenido:repo-uno:README.md" not in github_api._cache
+    assert "lenguajes:repo-dos" in github_api._cache
+
+
 def test_limpiar_cache_fuerza_nuevas_peticiones(respuesta_fake):
     llamadas = []
 

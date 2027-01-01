@@ -34,10 +34,17 @@ def limpiar_cache():
 
 
 def invalidar_repo(nombre):
-    """Borra de la caché las entradas asociadas a un repositorio."""
-    sufijo = f":{nombre}"
+    """Borra de la caché todas las entradas de un repositorio.
+
+    Cubre las claves ``lenguajes:{nombre}`` y ``contenido:{nombre}:{ruta}``
+    (incluida la raíz ``contenido:{nombre}:``) y la lista ``repos``.
+    """
     for clave in list(_cache):
-        if clave == sufijo or clave.startswith(f"{sufijo}:") or clave.endswith(f":{nombre}") or f":{nombre}:" in clave:
+        if clave == "repos":
+            _cache.pop(clave, None)
+        elif clave.startswith("lenguajes:") and clave[len("lenguajes:"):] == nombre:
+            _cache.pop(clave, None)
+        elif clave.startswith("contenido:") and clave[len("contenido:"):].split(":", 1)[0] == nombre:
             _cache.pop(clave, None)
 
 
