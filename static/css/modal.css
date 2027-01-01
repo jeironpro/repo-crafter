@@ -310,3 +310,7 @@ legend {
   .contenedor-modal { padding: var(--space-sm); align-items: flex-end; }
   .modal { width: 100%; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .modal { animation: none; }
+}

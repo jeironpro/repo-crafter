@@ -89,6 +89,8 @@ Qué garantiza `servidor_fake.py`:
 
 ## Tests
     - python -m pytest tests -q
+    - Smoke test de interfaz (tema claro, offline): `python -m pytest tests/test_ui_smoke.py -q`
+      Usa Playwright con Chrome del sistema o Chromium. Para preparar el entorno: `pip install -r requirements-dev.txt` y `python -m playwright install chromium`.
 
 ## Licencia
 Este proyecto está bajo la licencia **MIT**.  
