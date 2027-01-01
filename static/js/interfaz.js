@@ -5,6 +5,10 @@
     const botonColapsar = document.getElementById("boton-colapsar");
     const CLAVE = "rc-sidebar-colapsada";
 
+    // ── Año dinámico del pie de página ──────────────────────
+    const anioFooter = document.getElementById("anio-footer");
+    if (anioFooter) anioFooter.textContent = String(new Date().getFullYear());
+
     // ── Barra lateral colapsable ─────────────────────────────
     function aplicarColapso(colapsada) {
         if (!shell || !botonColapsar) return;

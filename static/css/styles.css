@@ -773,12 +773,10 @@ footer {
   margin: 0 auto;
   padding: 0.85rem 1.5rem;
   font-family: var(--font-ui-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.02em;
   color: var(--ui-muted);
 }
-.footer__hash { margin-left: auto; }
 
 /* ── Responsive ──────────────────────────────────────────── */
 @media (max-width: 1024px) {
@@ -864,7 +862,6 @@ footer {
   .tarjeta-repo.expandido .botones { display: flex; flex-basis: 100%; opacity: 1; }
   .tarjeta-repo.expandido .tarjeta-acciones { padding-left: 1.85rem; }
   .consola__cabecera { display: none; }
-  .footer__hash { display: none; }
 }
 
 @media (max-width: 420px) {
