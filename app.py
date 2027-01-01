@@ -1,22 +1,25 @@
 import base64
+import os
 import re
-import secrets
 import shutil
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
-from flask import Flask, render_template, redirect, flash, request, jsonify, abort, Response
+from flask import Flask, render_template, redirect, flash, request, abort, Response
 from flask_wtf import CSRFProtect
 
-from config import GITHUB_USER, CARPETA_REPOS, YEAR
+from config import GITHUB_USER, CARPETA_REPOS, YEAR, SECRET_KEY, validar_configuracion
 import github_api
 import git_ops
 import resumen
 
+validar_configuracion()
+
 app = Flask(__name__)
 
-app.secret_key = secrets.token_hex(32)
+app.secret_key = SECRET_KEY
 
 csrf = CSRFProtect(app)
 
@@ -24,12 +27,33 @@ csrf = CSRFProtect(app)
 VISIBILIDADES = {"publico", "privado"}
 NOMBRE_REPO_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 TOPIC_RE = re.compile(r"^[a-z0-9-]{1,50}$")
+DESCRIPCION_MAX = 350
 
 
 def validar_nombre(nombre):
-    if not NOMBRE_REPO_RE.match(nombre or ""):
+    if (
+        not nombre
+        or nombre in {".", ".."}
+        or nombre.startswith("-")
+        or not NOMBRE_REPO_RE.match(nombre)
+    ):
         abort(404)
     return nombre
+
+
+def _ruta_relativa_valida(relativa):
+    partes = relativa.split("/")
+    return bool(relativa) and "\\" not in relativa and all(p not in {"", ".", ".."} for p in partes)
+
+
+def _mensaje_api(respuesta):
+    try:
+        datos = respuesta.json()
+    except ValueError:
+        datos = {}
+    if isinstance(datos, dict):
+        return datos.get("message", "Error desconocido")
+    return "Error desconocido"
 
 
 def ruta_repo(visibilidad, nombre):
@@ -54,13 +78,15 @@ def seleccion_repos():
         if (
             separador
             and visibilidad in VISIBILIDADES
+            and nombre not in {".", ".."}
+            and not nombre.startswith("-")
             and NOMBRE_REPO_RE.match(nombre or "")
         ):
             pares.append((visibilidad, nombre))
     return pares
 
 
-@app.route('/', methods=["GET", "POST"])
+@app.route('/', methods=["GET"])
 def index():
     contador_repo_privados = 0
     contador_repo_publicos = 0
@@ -70,7 +96,7 @@ def index():
     try:
         repos = github_api.obtener_repos()
     except RuntimeError as error:
-        return str(error)
+        return str(error), 503
 
     templates_gitignore = github_api.obtener_templates_gitignore()
 
@@ -109,19 +135,24 @@ def descargar_resumen():
     try:
         repos = github_api.obtener_repos()
     except RuntimeError as error:
-        return str(error)
+        return str(error), 503
 
     grupos = resumen.clasificar_repos(repos)
     topics = {repo["name"]: resumen.topics_despliegue(repo) for repo in grupos["desplegados"]}
     topics.update({repo["name"]: resumen.topics_no_autorizado(repo) for repo in grupos["no_autorizado"]})
     topics.update({repo["name"]: resumen.topics_mi_contenido(repo) for repo in grupos["mi_contenido"]})
 
-    lenguajes_por_repo = {}
-    for repo in repos:
+    def _lenguajes(nombre):
         try:
-            lenguajes_por_repo[repo["name"]] = github_api.obtener_lenguajes(repo["name"])
+            return nombre, github_api.obtener_lenguajes(nombre)
         except RuntimeError:
-            lenguajes_por_repo[repo["name"]] = {}
+            return nombre, {}
+
+    if repos:
+        with ThreadPoolExecutor(max_workers=8) as ejecutor:
+            lenguajes_por_repo = dict(ejecutor.map(_lenguajes, [repo["name"] for repo in repos]))
+    else:
+        lenguajes_por_repo = {}
 
     lenguajes = resumen.lenguajes_de_repos(lenguajes_por_repo)
 
@@ -155,14 +186,14 @@ def lista_archivos(nombre):
     validar_nombre(nombre)
 
     relativa = request.args.get("ruta", "").strip("/")
-    if ".." in relativa.split("/"):
+    if relativa and not _ruta_relativa_valida(relativa):
         abort(404)
 
     respuesta = github_api.obtener_contenido(nombre, relativa)
 
     if respuesta.status_code == 200:
         entradas = respuesta.json()
-    elif respuesta.status_code == 404 and "empty" in respuesta.json().get("message", "").lower():
+    elif respuesta.status_code == 404 and "empty" in _mensaje_api(respuesta).lower():
         entradas = []
     else:
         abort(404)
@@ -181,7 +212,7 @@ def ver_archivo(nombre):
     validar_nombre(nombre)
 
     relativa = request.args.get("ruta", "").strip("/")
-    if not relativa or ".." in relativa.split("/"):
+    if not _ruta_relativa_valida(relativa):
         abort(404)
 
     respuesta = github_api.obtener_contenido(nombre, relativa)
@@ -191,11 +222,14 @@ def ver_archivo(nombre):
 
     datos = respuesta.json()
 
-    if datos.get("type") != "file":
+    if not isinstance(datos, dict) or datos.get("type") != "file":
         abort(404)
 
     if datos.get("size", 0) > github_api.TAMANIO_MAXIMO_ARCHIVO:
         return {"error": "El archivo supera el límite de 512 KB"}, 413
+
+    if datos.get("encoding") == "none":
+        return {"error": "El archivo no es texto plano"}, 415
 
     contenido = base64.b64decode(datos.get("content", ""))
 
@@ -230,7 +264,7 @@ def guarda_topics(nombre):
         github_api.limpiar_cache()
         flash(f"Topics de '{nombre}' actualizados correctamente", "success")
     else:
-        flash(f"No se pudieron actualizar los topics de '{nombre}'", "error")
+        flash(f"No se pudieron actualizar los topics de '{nombre}': {_mensaje_api(respuesta)}", "error")
 
     return redirect("/")
 
@@ -263,13 +297,21 @@ def guarda_about(nombre):
     descripcion = request.form.get("descripcion-about", "").strip()
     web = request.form.get("web-about", "").strip()
 
+    if len(descripcion) > DESCRIPCION_MAX:
+        flash(f"La descripción supera el máximo de {DESCRIPCION_MAX} caracteres", "error")
+        return redirect("/")
+
+    if web and not re.match(r"^https?://", web):
+        flash("La página web debe comenzar por http:// o https://", "error")
+        return redirect("/")
+
     respuesta = github_api.actualizar_about(nombre, descripcion, web)
 
     if respuesta.status_code in [200, 204]:
         github_api.limpiar_cache()
         flash(f"About de '{nombre}' actualizado correctamente", "success")
     else:
-        flash(f"No se pudo actualizar el about de '{nombre}'", "error")
+        flash(f"No se pudo actualizar el about de '{nombre}': {_mensaje_api(respuesta)}", "error")
 
     return redirect("/")
 
@@ -283,10 +325,11 @@ def cambia_nombre(nombre_actual):
     respuesta = github_api.renombrar_repo(nombre_actual, nuevo_nombre)
 
     if respuesta.ok:
+        github_api.invalidar_repo(nombre_actual)
         github_api.limpiar_cache()
         flash("Repositorio renombrado correctamente", "success")
     else:
-        flash("Ocurrio un error al renombrar el repositorio", "error")
+        flash(f"Ocurrió un error al renombrar el repositorio: {_mensaje_api(respuesta)}", "error")
 
     return redirect("/")
 
@@ -295,10 +338,19 @@ def cambia_nombre(nombre_actual):
 def crea_repo():
     nombre = request.form.get("nombre")
     visibilidad = request.form.get("visibilidad") == "si"
-    gitignore = request.form.get("gitignore")
+    gitignore = (request.form.get("gitignore") or "").strip()
 
-    if not NOMBRE_REPO_RE.match(nombre or ""):
+    if (
+        not nombre
+        or nombre in {".", ".."}
+        or nombre.startswith("-")
+        or not NOMBRE_REPO_RE.match(nombre)
+    ):
         flash("Debes indicar un nombre de repositorio válido", "error")
+        return redirect("/")
+
+    if gitignore and gitignore not in github_api.obtener_templates_gitignore():
+        flash("El template de .gitignore seleccionado no es válido", "error")
         return redirect("/")
 
     mensaje = git_ops.crear_repo(nombre, visibilidad, gitignore)
@@ -357,9 +409,7 @@ def estado_repo(visibilidad, nombre):
     carpeta_repo = ruta_repo(visibilidad, nombre)
 
     if not carpeta_repo.exists():
-        return jsonify({
-            "error": f"El repositorio {nombre} no existe"
-        }), 404
+        return {"error": f"El repositorio {nombre} no existe"}, 404
 
     return {"archivos": git_ops.estado_archivos(carpeta_repo)}
 
@@ -367,18 +417,26 @@ def estado_repo(visibilidad, nombre):
 @app.route("/commit_repo/<visibilidad>/<nombre>", methods=["POST"])
 def commit_repo(visibilidad, nombre):
     archivos = request.form.getlist("archivos")
-    mensaje = request.form.get("mensaje-commit")
+    mensaje = (request.form.get("mensaje-commit") or "").strip()
 
     if not archivos:
         flash("Debes seleccionar al menos un archivo", "error")
         return redirect("/")
 
+    if not mensaje:
+        flash("Debes escribir un mensaje para el commit", "error")
+        return redirect("/")
+
     carpeta_repo = ruta_repo(visibilidad, nombre)
+
+    if not carpeta_repo.exists():
+        flash(f"El repositorio local '{nombre}' no existe", "error")
+        return redirect("/")
 
     if git_ops.hacer_commit(carpeta_repo, archivos, mensaje):
         flash(f"Instantánea creada en {carpeta_repo} con {len(archivos)} archivo(s)", "success")
     else:
-        flash(f"Error al crear la instantánea en {carpeta_repo}", "error")
+        flash(f"Error al crear la instantánea en {carpeta_repo}: revisa el mensaje y los archivos seleccionados", "error")
 
     return redirect("/")
 
@@ -387,7 +445,9 @@ def commit_repo(visibilidad, nombre):
 def push_repo(visibilidad, nombre):
     carpeta_repo = ruta_repo(visibilidad, nombre)
 
-    if git_ops.hacer_push(carpeta_repo):
+    if not carpeta_repo.exists():
+        flash(f"El repositorio local '{nombre}' no existe", "error")
+    elif git_ops.hacer_push(carpeta_repo):
         flash(f"Repositorio actualizado en {carpeta_repo}", "success")
     else:
         flash(f"Error al actualizar el repositorio en {carpeta_repo}", "error")
@@ -438,12 +498,23 @@ def cambiar_visibilidad(nombre):
 
     if respuesta.status_code == 200:
         github_api.limpiar_cache()
+        aviso = ""
         if antigua_ruta_repo.exists():
-            shutil.move(antigua_ruta_repo, nueva_ruta_repo)
-        flash(f"Cambiada repo '{nombre}' de {anterior_visibilidad} a {nueva_visibilidad}", "success")
+            try:
+                nueva_ruta_repo.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(antigua_ruta_repo, nueva_ruta_repo)
+            except OSError:
+                aviso = " La copia local no se pudo mover de carpeta."
+        flash(
+            f"Cambiado el repo '{nombre}' de {anterior_visibilidad} a {nueva_visibilidad}." + aviso,
+            "success" if not aviso else "error",
+        )
         return redirect("/")
 
-    flash(f"No se pudo cambiar repo {nombre} de {anterior_visibilidad} a {nueva_visibilidad}", "error")
+    flash(
+        f"No se pudo cambiar el repo '{nombre}' de {anterior_visibilidad} a {nueva_visibilidad}: {_mensaje_api(respuesta)}",
+        "error",
+    )
     return redirect("/")
 
 
@@ -459,19 +530,27 @@ def crea_elimina_pagina(nombre):
             github_api.limpiar_cache()
             flash("Página eliminada correctamente", "success")
             return redirect("/")
-        flash(f"No se pudo eliminar la página: {respuesta.text}", "error")
+        flash(f"No se pudo eliminar la página: {_mensaje_api(respuesta)}", "error")
         return redirect("/")
 
     if estado.status_code == 404:
-        respuesta = github_api.crear_pagina(nombre)
+        rama = "main"
+        try:
+            repo = next((r for r in github_api.obtener_repos() if r["name"] == nombre), None)
+            if repo and repo.get("default_branch"):
+                rama = repo["default_branch"]
+        except RuntimeError:
+            pass
+
+        respuesta = github_api.crear_pagina(nombre, rama)
         if respuesta.status_code in [201, 204]:
             github_api.limpiar_cache()
-            flash("Pagina creada correctamente", "success")
+            flash("Página creada correctamente", "success")
             return redirect("/")
-        flash("No se ha podido crear la pagina", "error")
+        flash(f"No se ha podido crear la página: {_mensaje_api(respuesta)}", "error")
         return redirect("/")
 
-    flash(f"Error al consultar el estado de la página: {estado.text}", "error")
+    flash(f"Error al consultar el estado de la página: {_mensaje_api(estado)}", "error")
     return redirect("/")
 
 
@@ -482,7 +561,7 @@ def elimina_repo(nombre):
     respuesta = github_api.eliminar_repo(nombre)
 
     if respuesta.status_code != 204:
-        flash(f"Error {respuesta.status_code}: {respuesta.json().get('message')}", "error")
+        flash(f"Error {respuesta.status_code}: {_mensaje_api(respuesta)}", "error")
         return redirect("/")
 
     github_api.limpiar_cache()
@@ -499,13 +578,20 @@ def elimina_repos():
         return redirect("/")
 
     eliminados = 0
+    fallidos = 0
 
     for _, nombre in pares:
         if github_api.eliminar_repo(nombre).status_code == 204:
             eliminados += 1
+        else:
+            fallidos += 1
 
     if eliminados:
         github_api.limpiar_cache()
+
+    if eliminados and fallidos:
+        flash(f"{eliminados} repositorio(s) eliminados y {fallidos} con errores", "error")
+    elif eliminados:
         flash(f"{eliminados} repositorio(s) eliminados correctamente", "success")
     else:
         flash("No se pudo eliminar ninguno de los repositorios seleccionados", "error")
@@ -515,10 +601,18 @@ def elimina_repos():
 
 @app.route('/crea_tag/<visibilidad>/<nombre>', methods=["POST"])
 def crea_tag(visibilidad, nombre):
-    mensaje = request.form.get("mensaje-tag")
-    version = request.form.get("version-tag")
+    mensaje = (request.form.get("mensaje-tag") or "").strip()
+    version = (request.form.get("version-tag") or "").strip()
 
     carpeta_repo = ruta_repo(visibilidad, nombre)
+
+    if not git_ops.VERSION_TAG_RE.match(version):
+        flash("Versión inválida: usa solo letras, números, puntos, guiones y + (máx. 50)", "error")
+        return redirect("/")
+
+    if not carpeta_repo.exists():
+        flash(f"El repositorio local '{nombre}' no existe", "error")
+        return redirect("/")
 
     if git_ops.crear_tag(carpeta_repo, version, mensaje):
         flash("Repositorio tagueado correctamente", "success")
@@ -529,5 +623,4 @@ def crea_tag(visibilidad, nombre):
 
 
 if __name__ == "__main__":
-    import os
     app.run(debug=os.getenv("FLASK_DEBUG", "0") == "1")

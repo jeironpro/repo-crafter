@@ -23,7 +23,7 @@ import csv
 
 import requests
 
-from config import GITHUB_USER, GITHUB_TOKEN
+from config import validar_configuracion
 from github_api import CABECERAS, url_repo, obtener_repos
 
 # Nombre por defecto del CSV de resultados
@@ -89,11 +89,17 @@ def main():
     )
     argumentos = analizador.parse_args()
 
-    if not GITHUB_USER or not GITHUB_TOKEN:
-        print("Error: faltan GITHUB_USER y/o GITHUB_TOKEN en el archivo .env")
+    try:
+        validar_configuracion()
+    except RuntimeError as error:
+        print(f"Error: {error}")
         return
 
-    repos = obtener_repos()
+    try:
+        repos = obtener_repos()
+    except RuntimeError as error:
+        print(f"Error: {error}")
+        return
 
     if not repos:
         print("No se encontraron repositorios.")
