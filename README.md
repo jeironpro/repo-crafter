@@ -48,6 +48,9 @@ Para utilizar esta aplicación, sigue estos pasos:
         - GITHUB_TOKEN=tu_token_aqui
         - GITHUB_USER=tu_usuario_de_github
         - GITHUB_EMAIL=tu_email_de_github
+        - SECRET_KEY=una_clave_larga_y_aleatoria (opcional; si falta se genera una por arranque)
+
+> **Nota:** el archivo `.env` está en `.gitignore`; no lo subas al repositorio.
 
 ### 4. Ejecuta la aplicación:
     1. Desde la raíz del proyecto:
@@ -55,6 +58,13 @@ Para utilizar esta aplicación, sigue estos pasos:
 
     2. Para modo debug:
         - FLASK_DEBUG=1 python app.py
+
+## Seguridad
+La aplicación no tiene autenticación: ejecuta acciones sobre tu cuenta de GitHub (incluido borrar repositorios). Úsala solo en local. Flask escucha en `127.0.0.1` por defecto; no la expongas en una red pública.
+
+## Scripts de utilidad
+- `python buscar_readmes.py [--csv [RUTA]]`: busca en los README de todos tus repositorios la plantilla antigua del portafolio y lista las coincidencias. Con `--csv` las exporta a un archivo.
+- `python reescribir_readmes.py [--raiz RUTA]`: genera README profesionales a partir de `contenido_readmes.py`. Por defecto trabaja sobre las copias locales en `~/Repositorios-copy` (subcarpetas `publico/` y `privado/`), no sobre `~/Repositorios`.
 
 ## Tests
     - python -m pytest tests -q
