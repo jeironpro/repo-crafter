@@ -1,7 +1,4 @@
-/* Hallmark · mensajes flash · studied-DNA hum-07 · toasts tintados menta/coral
- * states: success · error · auto-desvanecido (mensaje.js)
- * Hallmark · pre-emit critique: P5 H4 E5 S4 R5 V4
- */
+/* Repo Crafter · mensajes flash · toasts oscuros con acento de estado */
 
 .contenedor-mensaje {
   position: fixed;
@@ -12,32 +9,31 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
-  width: min(34rem, calc(100% - 1.5rem));
+  width: min(36rem, calc(100% - 1.5rem));
 }
 
 .mensaje {
-  --msg-face: var(--tint-mint);
-  --msg-edge: var(--color-mint-deep);
+  --msg-edge: var(--ui-lime);
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
-  padding: 0.85rem 1.05rem;
-  font-size: var(--text-sm);
+  padding: 0.85rem 1rem;
+  font-size: 0.85rem;
   font-weight: 500;
   line-height: 1.45;
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1.5px solid var(--msg-edge);
-  border-left-width: 5px;
-  border-radius: 14px;
-  box-shadow: var(--shadow-card-hover);
+  color: var(--ui-ink);
+  background: var(--ui-surface-solid);
+  border: 1px solid var(--ui-border-strong);
+  border-left: 4px solid var(--msg-edge);
+  border-radius: var(--ui-radius-sm);
+  box-shadow: var(--ui-shadow), 0 0 24px -10px var(--msg-edge);
   overflow-wrap: anywhere;
-  animation: mensaje-entra 420ms var(--ease-spring);
+  animation: mensaje-entra 360ms var(--ease-out);
 }
-.mensaje.success { --msg-edge: var(--color-mint-deep); }
-.mensaje.success::before { content: "check_circle"; font-family: "Material Symbols Outlined"; color: var(--color-mint-deep); font-size: 20px; line-height: 1.3; }
-.mensaje.error { --msg-edge: var(--color-accent-3-deep); }
-.mensaje.error::before { content: "error"; font-family: "Material Symbols Outlined"; color: var(--color-accent-3-deep); font-size: 20px; line-height: 1.3; }
+.mensaje.success { --msg-edge: var(--ui-lime); }
+.mensaje.success::before { content: "check_circle"; font-family: "Material Symbols Outlined"; color: var(--ui-lime); font-size: 20px; line-height: 1.3; }
+.mensaje.error { --msg-edge: var(--ui-rose); }
+.mensaje.error::before { content: "error"; font-family: "Material Symbols Outlined"; color: var(--ui-rose); font-size: 20px; line-height: 1.3; }
 
 .mensaje__cerrar {
   margin-left: auto;
@@ -48,13 +44,13 @@
   place-items: center;
   font-size: 1.1rem;
   line-height: 1;
-  color: var(--color-muted);
+  color: var(--ui-muted);
   background: transparent;
   border: 0;
   border-radius: 50%;
   cursor: pointer;
 }
-.mensaje__cerrar:hover { color: var(--color-accent-3-deep); background: var(--tint-coral); }
+.mensaje__cerrar:hover { color: var(--ui-rose); background: var(--ui-rose-soft); }
 .mensaje__cerrar:focus-visible { outline-offset: 0; }
 
 @keyframes mensaje-entra {
