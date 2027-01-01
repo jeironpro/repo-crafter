@@ -11,7 +11,8 @@ function filtrarRepos() {
     const tema = filtroTema.value;
 
     tarjetasRepo.forEach(tarjeta => {
-        const nombre = eliminarAcentos(tarjeta.querySelector(".tarjeta-nombre").textContent.toLowerCase());
+        const enlace = tarjeta.querySelector(".enlace-repo");
+        const nombre = eliminarAcentos((enlace ? enlace.textContent : "").toLowerCase());
         const visibilidad = tarjeta.dataset.visibilidad || "";
         const pagina = (tarjeta.dataset.pagina || "").replace(/-/g, " ");
         const topics = tarjeta.dataset.topics ? tarjeta.dataset.topics.split(",") : [];
@@ -30,7 +31,16 @@ function filtrarRepos() {
 function sincronizarFiltros() {
     const estado = window.estadoUrl ? window.estadoUrl.leer() : {};
     buscador.value = estado.q || "";
-    filtroTema.value = estado.tema || "";
+
+    const tema = estado.tema || "";
+    const existe = Array.from(filtroTema.options).some(opcion => opcion.value === tema);
+    if (tema && !existe) {
+        filtroTema.value = "";
+        window.estadoUrl?.escribir({ tema: null }, true);
+    } else {
+        filtroTema.value = tema;
+    }
+
     filtrarRepos();
 }
 
