@@ -67,8 +67,30 @@ La aplicación pide una contraseña local (`APP_PASSWORD` en `.env`) antes de mo
 - `python buscar_readmes.py [--csv [RUTA]]`: busca en los README de todos tus repositorios la plantilla antigua del portafolio y lista las coincidencias. Con `--csv` las exporta a un archivo.
 - `python reescribir_readmes.py [--raiz RUTA]`: genera README profesionales a partir de `contenido_readmes.py`. Por defecto trabaja sobre las copias locales en `~/Repositorios-copy` (subcarpetas `publico/` y `privado/`), no sobre `~/Repositorios`.
 
+## Revisión de la interfaz sin red
+Para revisar el diseño, el layout y el contraste sin tocar GitHub ni depender de internet:
+
+1. Arranca el servidor local con datos falsos:
+   - `venv/bin/python servidor_fake.py` (32 repositorios de ejemplo en el puerto 5057)
+   - `venv/bin/python servidor_fake.py --vacio` (sin repositorios, para el estado vacío)
+   - Opciones: `--puerto N` y `--contrasena CLAVE` (por defecto `demo`).
+2. Abre `http://127.0.0.1:5057/login` e inicia sesión con la contraseña local (`demo` por defecto).
+3. Comprueba el layout en escritorio (1440 px) y en móvil (390 px) con las herramientas de desarrollo del navegador. Todos los recursos (CSS, JS, fuentes Geist, Geist Mono y Material Symbols) se sirven desde `127.0.0.1`.
+4. Contraste: en la consola de DevTools ejecuta:
+   - `fetch('/static/js/auditor-contraste.js').then(r => r.text()).then(code => eval(code));`
+   - `__auditar()`
+   - Repite `__auditar()` con la paleta (`Ctrl+K`), los modales, el panel de tareas y las filas expandidas abiertos. Debe devolver `fallos: []`, `overflow: []` y `sw <= vw`.
+
+Qué garantiza `servidor_fake.py`:
+- Responde en memoria a `/user/repos`, lenguajes, contenido y plantillas de `.gitignore`. No hay peticiones a `api.github.com`.
+- Bloquea cualquier petición HTTP saliente (`HTTPAdapter.send` falla con error), así que ninguna ruta puede alcanzar GitHub.
+- Las rutas de escritura (`POST`, `PATCH`, `PUT`, `DELETE`) se contestan en local sin modificar el estado falso; al reiniciar vuelve a los 32 repositorios fijos.
+- Cada registro queda en la salida del servidor: `[http-local]` para peticiones del navegador y `[github-falso]` para llamadas a la API simulada. En una revisión de solo lectura solo deben aparecer métodos `GET`.
+
 ## Tests
     - python -m pytest tests -q
+    - Smoke test de interfaz (tema claro, offline): `python -m pytest tests/test_ui_smoke.py -q`
+      Usa Playwright con Chrome del sistema o Chromium. Para preparar el entorno: `pip install -r requirements-dev.txt` y `python -m playwright install chromium`.
 
 ## Licencia
 Este proyecto está bajo la licencia **MIT**.  

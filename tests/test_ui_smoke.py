@@ -1,0 +1,308 @@
+"""Smoke test de la interfaz (tema claro) contra un servidor local offline.
+
+Arranca ``servidor_fake.py`` en un puerto libre (datos falsos, sin red) y
+revisa con Playwright: layout de escritorio y móvil, interacciones básicas,
+contraste WCAG AA y que no salga ninguna petición externa ni escritura a
+GitHub.
+"""
+
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from contextlib import contextmanager
+from pathlib import Path
+from urllib.parse import urlparse
+
+import pytest
+from playwright.sync_api import sync_playwright
+
+RAIZ = Path(__file__).resolve().parent.parent
+PASSWORD_LOCAL = "demo"
+HOSTS_LOCALES = {"127.0.0.1", "localhost"}
+
+
+def _puerto_libre():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+@pytest.fixture(scope="module")
+def servidor_fake(tmp_path_factory):
+    puerto = _puerto_libre()
+    url = f"http://127.0.0.1:{puerto}"
+    carpeta_logs = tmp_path_factory.mktemp("ui_smoke")
+    ruta_log = carpeta_logs / "servidor.log"
+
+    entorno = os.environ.copy()
+    entorno.update(
+        {
+            "GITHUB_USER": "usuario-demo",
+            "GITHUB_EMAIL": "demo@example.invalid",
+            "GITHUB_TOKEN": "token-demo",
+            "APP_PASSWORD": PASSWORD_LOCAL,
+            "SECRET_KEY": "clave-sesion-demo",
+        }
+    )
+
+    archivo_log = open(ruta_log, "w", encoding="utf-8")
+    proceso = subprocess.Popen(
+        [sys.executable, str(RAIZ / "servidor_fake.py"), "--puerto", str(puerto)],
+        cwd=RAIZ,
+        env=entorno,
+        stdout=archivo_log,
+        stderr=subprocess.STDOUT,
+    )
+
+    limite = time.monotonic() + 20
+    try:
+        while True:
+            if proceso.poll() is not None:
+                archivo_log.flush()
+                raise RuntimeError("servidor_fake.py terminó antes de tiempo:\n" + ruta_log.read_text(encoding="utf-8"))
+            try:
+                with urllib.request.urlopen(url + "/login", timeout=1) as respuesta:
+                    if respuesta.status == 200:
+                        break
+            except OSError:
+                if time.monotonic() > limite:
+                    raise RuntimeError("servidor_fake.py no respondió en 20 s")
+                time.sleep(0.15)
+        yield {"url": url, "puerto": puerto, "log": ruta_log}
+    finally:
+        proceso.terminate()
+        try:
+            proceso.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proceso.kill()
+            proceso.wait()
+        archivo_log.close()
+
+
+@pytest.fixture(scope="module")
+def navegador():
+    with sync_playwright() as playwright:
+        opciones = {
+            "headless": True,
+            "args": ["--no-sandbox", "--disable-dev-shm-usage"],
+        }
+        try:
+            browser = playwright.chromium.launch(channel="chrome", **opciones)
+        except Exception:
+            browser = playwright.chromium.launch(**opciones)
+        try:
+            yield browser
+        finally:
+            browser.close()
+
+
+@contextmanager
+def sesion_ui(navegador, base_url, ancho, alto):
+    contexto = navegador.new_context(
+        viewport={"width": ancho, "height": alto},
+        locale="es-ES",
+        reduced_motion="reduce",
+    )
+    externas = []
+
+    def interceptar(ruta):
+        host = urlparse(ruta.request.url).hostname
+        if host in HOSTS_LOCALES:
+            ruta.continue_()
+        else:
+            externas.append(ruta.request.url)
+            ruta.abort()
+
+    contexto.route("**/*", interceptar)
+    pagina = contexto.new_page()
+    try:
+        pagina.goto(base_url + "/login", wait_until="load")
+        pagina.fill("#password", PASSWORD_LOCAL)
+        pagina.click("button[type=submit]")
+        pagina.wait_for_url(re.compile(r"^" + re.escape(base_url) + r"/(\?.*)?$"))
+        pagina.wait_for_selector(".tarjeta-repo")
+        # Espera a que la animación de entrada deje las filas opacas
+        pagina.wait_for_function(
+            "() => [...document.querySelectorAll('.tarjeta-repo')].every(t => parseFloat(getComputedStyle(t).opacity) === 1)"
+        )
+        yield pagina, externas
+    finally:
+        contexto.close()
+
+
+def auditar(pagina):
+    pagina.evaluate(
+        "() => fetch('/static/js/auditor-contraste.js').then(r => r.text()).then(code => eval(code))"
+    )
+    return pagina.evaluate("() => window.__auditar()")
+
+
+def comprobar_auditoria(pagina, estado):
+    resultado = auditar(pagina)
+    assert resultado["fallos"] == [], f"Contraste WCAG AA fallido en {estado}: {resultado['fallos']}"
+    assert resultado["overflow"] == [], f"Desborde horizontal en {estado}: {resultado['overflow']}"
+    assert resultado["sw"] <= resultado["vw"], f"Contenido más ancho que la ventana en {estado}: {resultado}"
+    return resultado
+
+
+def tarjetas_visibles(pagina):
+    return pagina.evaluate(
+        """() => [...document.querySelectorAll('.tarjeta-repo')]
+            .filter(t => !t.classList.contains('oculta') && t.style.display !== 'none').length"""
+    )
+
+
+def test_smoke_ui_tema_claro(servidor_fake, navegador):
+    base = servidor_fake["url"]
+
+    # ── Escritorio ────────────────────────────────────────────
+    with sesion_ui(navegador, base, 1440, 900) as (pagina, externas_desktop):
+        assert pagina.locator(".tarjeta-repo").count() == 32
+
+        barra = pagina.locator(".sidebar").bounding_box()
+        assert barra and 240 <= barra["width"] <= 260, f"Ancho de barra lateral inesperado: {barra}"
+
+        fuentes = pagina.evaluate(
+            """() => ({
+                geist: document.fonts.check('16px Geist'),
+                mono: document.fonts.check('16px "Geist Mono"'),
+                iconos: document.fonts.check('16px "Material Symbols Outlined"'),
+            })"""
+        )
+        assert all(fuentes.values()), f"Faltan fuentes locales: {fuentes}"
+
+        tema = pagina.evaluate(
+            """() => {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 1;
+                const ctx = canvas.getContext('2d');
+                const rgb = (color) => {
+                    ctx.clearRect(0, 0, 1, 1);
+                    ctx.fillStyle = color;
+                    ctx.fillRect(0, 0, 1, 1);
+                    const d = ctx.getImageData(0, 0, 1, 1).data;
+                    return [d[0], d[1], d[2]];
+                };
+                const lum = (c) => {
+                    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+                    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+                };
+                const cs = getComputedStyle(document.body);
+                return {
+                    fondo: lum(rgb(cs.backgroundColor)),
+                    texto: lum(rgb(cs.color)),
+                };
+            }"""
+        )
+        assert tema["fondo"] > 0.75, f"El tema claro no tiene fondo claro: {tema}"
+        assert tema["texto"] < 0.2, f"El texto del tema claro no es oscuro: {tema}"
+
+        comprobar_auditoria(pagina, "escritorio")
+
+        # Vista rápida: públicos
+        pagina.click('.vista[data-vista="publico"]')
+        pagina.wait_for_function("() => document.getElementById('buscador').value === 'publico'")
+        assert tarjetas_visibles(pagina) == 21
+        assert "Públicos" in pagina.locator(".vista.is-activo").inner_text()
+        assert "1–21 de 21" in pagina.locator(".paginacion__info").text_content()
+
+        # Vista rápida: todos
+        pagina.click('.vista[data-vista=""]')
+        pagina.wait_for_function("() => document.getElementById('buscador').value === ''")
+        assert tarjetas_visibles(pagina) == 25
+        assert "1–25 de 32" in pagina.locator(".paginacion__info").text_content()
+
+        # Buscador
+        pagina.fill("#buscador", "facturacion")
+        assert tarjetas_visibles(pagina) == 1
+        assert pagina.locator(".tarjeta-repo:not(.oculta) .enlace-repo").inner_text().strip() == "api-facturacion"
+        pagina.fill("#buscador", "")
+        assert tarjetas_visibles(pagina) == 25
+
+        # Barra lateral colapsable
+        pagina.click("#boton-colapsar")
+        pagina.wait_for_function(
+            "() => document.querySelector('.sidebar').getBoundingClientRect().width <= 80"
+        )
+        plegada = pagina.locator(".sidebar").bounding_box()
+        assert plegada and 56 <= plegada["width"] <= 72, f"Barra lateral plegada incorrecta: {plegada}"
+        pagina.click("#boton-colapsar")
+        pagina.wait_for_function(
+            "() => document.querySelector('.sidebar').getBoundingClientRect().width >= 240"
+        )
+        expandida = pagina.locator(".sidebar").bounding_box()
+        assert expandida and 240 <= expandida["width"] <= 260
+
+        # Paleta de comandos
+        pagina.keyboard.press("Control+k")
+        pagina.wait_for_selector("#paleta:not([hidden])")
+        pagina.fill("#input-paleta", "resumen")
+        textos = pagina.locator(".paleta__item__texto").all_inner_texts()
+        assert any("resumen PDF" in texto for texto in textos), textos
+        comprobar_auditoria(pagina, "paleta")
+        pagina.keyboard.press("Escape")
+        pagina.wait_for_selector("#paleta", state="hidden")
+
+        # Modal de crear repositorio
+        pagina.click("#abrir-modal-crea-repo")
+        pagina.wait_for_selector("#modal-crea-repo", state="visible")
+        pagina.wait_for_function(
+            "() => parseFloat(getComputedStyle(document.querySelector('#modal-crea-repo .modal')).opacity) === 1"
+        )
+        comprobar_auditoria(pagina, "modal crear")
+        pagina.click("#cerrar-modal-crea-repo")
+        pagina.wait_for_selector("#modal-crea-repo", state="hidden")
+
+        # Modo selección
+        pagina.click("#abrir-seleccion")
+        pagina.wait_for_selector("#barra-seleccion", state="visible")
+        comprobar_auditoria(pagina, "selección")
+        pagina.click("#boton-cancelar-seleccion")
+        pagina.wait_for_selector("#barra-seleccion", state="hidden")
+
+        assert externas_desktop == [], f"Peticiones externas en escritorio: {externas_desktop}"
+
+    # ── Móvil ─────────────────────────────────────────────────
+    with sesion_ui(navegador, base, 390, 844) as (pagina, externas_movil):
+        assert tarjetas_visibles(pagina) == 25
+        barra_movil = pagina.locator(".sidebar").bounding_box()
+        assert barra_movil and barra_movil["height"] <= 320, f"Barra lateral móvil demasiado alta: {barra_movil}"
+        assert pagina.locator(".form-logout button").is_visible(), "El botón Salir no se ve en móvil"
+        comprobar_auditoria(pagina, "móvil")
+
+        # Fila expandible
+        pagina.click(".tarjeta-repo:nth-child(1) .chevron-acordeon")
+        pagina.wait_for_selector(".tarjeta-repo.expandido .botones", state="visible")
+        assert pagina.locator(".tarjeta-repo.expandido .botones").is_visible()
+        comprobar_auditoria(pagina, "móvil con fila expandida")
+
+        # Paleta en móvil
+        pagina.click("#abrir-paleta")
+        pagina.wait_for_selector("#paleta:not([hidden])")
+        comprobar_auditoria(pagina, "paleta móvil")
+        pagina.keyboard.press("Escape")
+        pagina.wait_for_selector("#paleta", state="hidden")
+
+        assert externas_movil == [], f"Peticiones externas en móvil: {externas_movil}"
+
+    # ── Auditoría del servidor: solo lecturas y sin errores ──
+    time.sleep(0.2)
+    registro = servidor_fake["log"].read_text(encoding="utf-8")
+
+    llamadas_falsas = re.findall(r"^\[github-falso\] (\w+)", registro, re.M)
+    assert llamadas_falsas, "No se registró ninguna llamada a la API simulada"
+    assert set(llamadas_falsas) <= {"GET"}, f"Escrituras a la API simulada: {llamadas_falsas}"
+
+    peticiones_locales = re.findall(r"^\[http-local\] (\w+) (\S+)", registro, re.M)
+    assert peticiones_locales, "No se registraron peticiones locales"
+    for metodo, ruta in peticiones_locales:
+        if metodo == "GET":
+            continue
+        assert metodo == "POST" and ruta == "/login", f"Petición local no permitida: {metodo} {ruta}"
+
+    assert "Traceback" not in registro, "El servidor falso registró un error"
+    assert "bloqueada por servidor_fake" not in registro, "Se intentó una petición externa"

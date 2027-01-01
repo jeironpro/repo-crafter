@@ -26,5 +26,8 @@ jobs:
       - name: Instala dependencias de Python
         run: pip install -r requirements-dev.txt
 
+      - name: Instala Chromium para el smoke test de interfaz
+        run: python -m playwright install --with-deps chromium
+
       - name: Ejecuta los tests
         run: python -m pytest tests -q

@@ -1,16 +1,11 @@
-/* Hallmark · component-set: dashboard app shell · genre: modern-minimal/playful hybrid
- * theme: studied-DNA (source: https://www.usehallmark.com/examples/hum-07/) · Hum catalog DNA
- * paper oklch(97% 0.012 95) cream · ink oklch(20% 0.012 250)
- * lead accent: mint oklch(80% 0.16 150) · cyan 235 · pear 95 · coral 18 (destructive) · lavender 305
- * display/body: Plus Jakarta Sans · labels: JetBrains Mono UPPERCASE
- * axes: light / rounded-sans / multi-accent
- * states: default · hover · focus-visible · active · disabled · loading · error · success
- */
+/* Repo Crafter · tokens
+ * Arriba: tokens claros del resumen PDF/DOCX (no tocar sin revisar resumen.html).
+ * Abajo: tokens de la interfaz web, tema oscuro silencioso de alta densidad. */
 
 :root {
   color-scheme: light;
 
-  /* Multi-accent palette on cream */
+  /* Multi-accent palette on cream (PDF / DOCX) */
   --color-paper:      oklch(97% 0.012 95);
   --color-paper-2:    oklch(94% 0.016 95);
   --color-paper-3:    oklch(91% 0.020 95);
@@ -33,7 +28,6 @@
   --color-lavender-deep: oklch(64% 0.18 305);
   --color-focus:      oklch(56% 0.20 235);
 
-  /* Per-accent tint surfaces */
   --tint-pear:     oklch(86% 0.18 95 / 0.16);
   --tint-cyan:     oklch(66% 0.18 235 / 0.14);
   --tint-coral:    oklch(68% 0.24 18 / 0.12);
@@ -87,39 +81,46 @@
   --dur-short:   220ms;
   --dur-long:    420ms;
 
-  /* ── Tema de la interfaz web (oscuro) ─────────────────────
-     El resumen PDF/DOCX usa los tokens claros de arriba. */
-  --ui-bg:            oklch(13% 0.020 265);
-  --ui-bg-2:          oklch(16% 0.024 265);
-  --ui-surface:       oklch(19% 0.024 265 / 0.72);
-  --ui-surface-2:     oklch(23% 0.028 265 / 0.86);
-  --ui-surface-solid: oklch(18% 0.024 265);
-  --ui-border:        oklch(44% 0.030 265 / 0.34);
-  --ui-border-strong: oklch(58% 0.050 265 / 0.55);
-  --ui-ink:           oklch(97% 0.008 265);
-  --ui-ink-2:         oklch(83% 0.014 265);
-  --ui-muted:         oklch(65% 0.020 265);
-  --ui-lime:          oklch(88% 0.200 128);
-  --ui-lime-deep:     oklch(78% 0.180 128);
-  --ui-cyan:          oklch(84% 0.130 195);
-  --ui-violet:        oklch(78% 0.140 295);
-  --ui-rose:          oklch(74% 0.180 18);
-  --ui-amber:         oklch(86% 0.150 90);
-  --ui-lime-soft:     oklch(88% 0.200 128 / 0.14);
-  --ui-cyan-soft:     oklch(84% 0.130 195 / 0.14);
-  --ui-violet-soft:   oklch(78% 0.140 295 / 0.16);
-  --ui-rose-soft:     oklch(74% 0.180 18 / 0.16);
-  --ui-amber-soft:    oklch(86% 0.150 90 / 0.14);
-  --ui-glow-a:        oklch(78% 0.180 128 / 0.20);
-  --ui-glow-b:        oklch(70% 0.160 285 / 0.22);
-  --ui-glow-c:        oklch(75% 0.140 200 / 0.16);
-  --ui-shadow:        0 24px 60px -28px oklch(5% 0.02 265 / 0.85),
-                      0 2px 8px oklch(5% 0.02 265 / 0.45);
-  --ui-shadow-hover:  0 30px 70px -24px oklch(5% 0.02 265 / 0.95),
-                      0 0 0 1px oklch(88% 0.20 128 / 0.28),
-                      0 8px 30px -12px oklch(78% 0.18 128 / 0.35);
-  --ui-radius:        18px;
-  --ui-radius-sm:     12px;
-  --font-ui-display:  "Space Grotesk", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --sidebar-w:        19rem;
+  /* ── Interfaz web: tema claro silencioso ───────────────── */
+  --ui-bg:            oklch(98.2% 0.005 95);
+  --ui-bg-2:          oklch(96.5% 0.006 95);
+  --ui-surface:       oklch(100% 0 0);
+  --ui-surface-2:     oklch(97.3% 0.006 95);
+  --ui-surface-solid: oklch(100% 0 0);
+  --ui-hover:         oklch(94.5% 0.009 100);
+  --ui-border:        oklch(91% 0.008 95);
+  --ui-border-strong: oklch(84% 0.012 95);
+  --ui-ink:           oklch(23% 0.014 260);
+  --ui-ink-2:         oklch(40% 0.014 260);
+  --ui-muted:         oklch(50% 0.014 260);
+
+  --ui-accent:        oklch(46% 0.140 150);
+  --ui-accent-deep:   oklch(40% 0.130 150);
+  --ui-cyan:          oklch(48% 0.140 245);
+  --ui-violet:        oklch(48% 0.170 295);
+  --ui-rose:          oklch(52% 0.200 20);
+  --ui-amber:         oklch(49% 0.130 75);
+
+  --ui-accent-soft:   oklch(46% 0.140 150 / 0.11);
+  --ui-cyan-soft:     oklch(48% 0.140 245 / 0.10);
+  --ui-violet-soft:   oklch(48% 0.170 295 / 0.10);
+  --ui-rose-soft:     oklch(52% 0.200 20 / 0.12);
+  --ui-amber-soft:    oklch(56% 0.140 75 / 0.12);
+
+  --ui-overlay:       oklch(25% 0.020 260 / 0.35);
+  --ui-shadow:        0 1px 2px oklch(25% 0.02 260 / 0.06),
+                      0 10px 30px -18px oklch(25% 0.02 260 / 0.18);
+  --ui-shadow-hover:  0 18px 40px -20px oklch(25% 0.02 260 / 0.22),
+                      0 0 0 1px oklch(50% 0.15 150 / 0.20);
+
+  --ui-radius:        12px;
+  --ui-radius-sm:     8px;
+  --ui-radius-lg:     16px;
+
+  --font-ui:          "Geist", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-ui-mono:     "Geist Mono", "JetBrains Mono", ui-monospace, monospace;
+  --font-ui-display:  "Geist", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --sidebar-w:        15.5rem;
+  --sidebar-w-colapsada: 4rem;
 }
