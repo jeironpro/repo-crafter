@@ -1,3 +1,4 @@
+import threading
 from io import BytesIO
 from unittest.mock import patch
 
@@ -214,3 +215,72 @@ def test_ruta_resumen_sin_repos_devuelve_pdf_vacio_de_datos(cliente):
     assert respuesta.status_code == 200
     html_renderizado = generar.call_args[0][0]
     assert html_renderizado.count("Ninguno") == 6
+
+
+def test_ruta_resumen_docx_sin_repos(cliente):
+    with patch("github_api.requests.get", return_value=RespuestaFake(datos=[])):
+        respuesta = cliente.get("/resumen?formato=docx")
+
+    assert respuesta.status_code == 200
+    documento = Document(BytesIO(respuesta.data))
+    assert len(documento.tables) == 6
+    for tabla in documento.tables:
+        assert tabla.rows[1].cells[0].text == "Ninguno"
+
+
+def test_ruta_resumen_descarga_lenguajes_en_paralelo(cliente, repo_falso):
+    repos = [
+        repo_falso(nombre="repo-a"),
+        repo_falso(nombre="repo-b"),
+        repo_falso(nombre="repo-c"),
+    ]
+    # Si las descargas fueran secuenciales, el barrier fallaría por timeout
+    barrera = threading.Barrier(len(repos))
+    nombres_vistos = []
+    candado = threading.Lock()
+
+    def obtener_lenguajes_falso(nombre):
+        with candado:
+            nombres_vistos.append(nombre)
+        barrera.wait(timeout=2)
+        return {"Python": 10} if nombre != "repo-b" else {"HTML": 5}
+
+    with patch("github_api.requests.get", side_effect=_respuestas_resumen(repos, {})), \
+         patch("github_api.obtener_lenguajes", side_effect=obtener_lenguajes_falso):
+        respuesta = cliente.get("/resumen?formato=docx")
+
+    assert respuesta.status_code == 200
+    assert sorted(nombres_vistos) == ["repo-a", "repo-b", "repo-c"]
+
+    documento = Document(BytesIO(respuesta.data))
+    filas = {fila.cells[0].text: fila.cells[1].text for fila in documento.tables[5].rows[1:]}
+    assert filas == {"Python": "2", "HTML": "1"}
+
+
+def test_ruta_resumen_ignora_error_de_lenguajes_de_un_repo(cliente, repo_falso):
+    repos = [
+        repo_falso(nombre="repo-ok", topics=["github-pages"]),
+        repo_falso(nombre="repo-falla", topics=["github-pages"]),
+    ]
+    lenguajes = {"repo-ok": {"Python": 100}, "repo-falla": {"Ruby": 50}}
+
+    def obtener_lenguajes_falso(nombre):
+        if nombre == "repo-falla":
+            raise RuntimeError("Error 500: Internal Server Error")
+        return lenguajes[nombre]
+
+    with patch("github_api.requests.get", side_effect=_respuestas_resumen(repos, {})), \
+         patch("github_api.obtener_lenguajes", side_effect=obtener_lenguajes_falso):
+        respuesta = cliente.get("/resumen?formato=docx")
+
+    assert respuesta.status_code == 200
+    documento = Document(BytesIO(respuesta.data))
+
+    # La tabla de desplegados conserva ambos repos
+    assert documento.tables[0].rows[1].cells[0].text == "repo-falla"
+    assert documento.tables[0].rows[2].cells[0].text == "repo-ok"
+
+    # Solo aparece el lenguaje del repo que respondió bien
+    filas = {fila.cells[0].text: fila.cells[1].text for fila in documento.tables[5].rows[1:]}
+    assert filas == {"Python": "1"}
+    assert "Ruby" not in filas
