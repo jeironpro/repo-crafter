@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/modal.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/mensaje.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tareas.css') }}">
 </head>
 <body>
     <a class="sr-only skip-link" href="#contenido">Saltar al contenido</a>
@@ -252,7 +253,7 @@
                     <span class="material-symbols-outlined" id="cerrar-modal-crea-repo">close</span>
                 </div>
                 <div class="cuerpo-modal">
-                    <form action="/crea_repo" method="post" enctype="multipart/form-data">
+                    <form action="/crea_repo" method="post" enctype="multipart/form-data" id="form-crea-repo">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="control">
                             <label for="nombre">Nombre</label>
@@ -290,7 +291,7 @@
                     <span class="material-symbols-outlined" id="cerrar-modal-clona-repos">close</span>
                 </div>
                 <div class="cuerpo-modal">
-                    <form action="/clona_repos" method="post" enctype="multipart/form-data">
+                    <form action="/clona_repos" method="post" enctype="multipart/form-data" id="form-clona-repos">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="button" class="btn btn--soft" id="boton-cerrar-modal-clona-repos">No</button>
                         <button type="submit" class="btn">Si</button>
@@ -527,6 +528,20 @@
             </div>
         </div>
     </main>
+    <div class="tareas-widget">
+        <section class="panel-tareas" id="panel-tareas" hidden aria-label="Tareas en segundo plano">
+            <div class="panel-tareas__cabecera">
+                <h2>Tareas</h2>
+                <button type="button" id="cerrar-panel-tareas" aria-label="Cerrar panel de tareas">×</button>
+            </div>
+            <p class="panel-tareas__vacio" id="tareas-vacio">Sin tareas en curso.</p>
+            <ul class="panel-tareas__lista" id="lista-tareas"></ul>
+        </section>
+        <button type="button" class="tareas-fab" id="abrir-panel-tareas" aria-controls="panel-tareas" aria-expanded="false">
+            Tareas <span class="tareas-contador" id="tareas-contador" hidden>0</span>
+        </button>
+        <input type="hidden" id="csrf-token-tareas" value="{{ csrf_token() }}">
+    </div>
     <footer>
         <div class="footer__inner">
             <p class="footer__statement">Todos tus repos, a mano.</p>
@@ -551,5 +566,6 @@
     <script src="{{ url_for('static', filename='js/about.js') }}"></script>
     <script src="{{ url_for('static', filename='js/sincronizar.js') }}"></script>
     <script src="{{ url_for('static', filename='js/seleccion.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/tareas.js') }}"></script>
 </body>
 </html>

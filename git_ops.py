@@ -38,12 +38,18 @@ def _detalle(resultado):
     return salida.splitlines()[-1][:200] if salida else ""
 
 
-def crear_repo(nombre, visibilidad, gitignore):
+def crear_repo(nombre, visibilidad, gitignore, progreso=None):
+    def avisar(indice, estado, detalle=""):
+        if progreso:
+            progreso(indice, estado, detalle)
+
     carpeta_repo = CARPETA_REPOS / ("privado" if visibilidad else "publico") / nombre
 
     if carpeta_repo.exists():
+        avisar(0, "error", "La carpeta ya existe localmente")
         return f"Error: La carpeta '{carpeta_repo}' ya existe localmente."
 
+    avisar(0, "en_curso")
     carpeta_repo.mkdir(parents=True)
 
     (carpeta_repo / "README.md").write_text(
@@ -71,36 +77,53 @@ def crear_repo(nombre, visibilidad, gitignore):
         _git(carpeta_repo, "add", *archivos, capturar=True)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
         shutil.rmtree(carpeta_repo, ignore_errors=True)
+        avisar(0, "error", "No se pudo inicializar el repositorio local")
         return f"Error: No se pudo inicializar el repositorio local '{carpeta_repo}'."
+    avisar(0, "ok")
 
+    avisar(1, "en_curso")
     commit = _git_con_usuario(carpeta_repo, "commit", "-m", "Creando estructura inicial")
     if commit.returncode != 0:
         shutil.rmtree(carpeta_repo, ignore_errors=True)
+        avisar(1, "error", "No se pudo crear el commit inicial")
         return f"Error: No se pudo crear el commit inicial en '{carpeta_repo}'."
+    avisar(1, "ok")
 
+    avisar(2, "en_curso")
     respuesta = crear_repo_remoto(nombre, visibilidad)
 
     if respuesta.status_code != 201:
         shutil.rmtree(carpeta_repo, ignore_errors=True)
+        avisar(2, "error", f"GitHub respondió {respuesta.status_code}")
         return f"Error creando repo en GitHub: {respuesta.status_code} {respuesta.text[:200]}"
+    avisar(2, "ok")
 
+    avisar(3, "en_curso")
     try:
         _git(carpeta_repo, "remote", "remove", "origin", check=False, capturar=True)
         _git(carpeta_repo, "remote", "add", "origin", f"git@github.com:{GITHUB_USER}/{nombre}.git", capturar=True)
         push = _git(carpeta_repo, "push", "-u", "origin", "main", check=False, capturar=True)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        avisar(3, "error", "Falló el push inicial")
         return f"Error: Repositorio '{nombre}' creado en GitHub, pero falló el push inicial."
 
     if push.returncode != 0:
+        avisar(3, "error", _detalle(push) or "Falló el push inicial")
         return f"Error: Repositorio '{nombre}' creado en GitHub, pero falló el push inicial: {_detalle(push)}"
 
+    avisar(3, "ok")
     return f"Repositorio '{nombre}' creado y subido correctamente."
 
 
-def clonar_repo(nombre, visibilidad):
+def clonar_repo(nombre, visibilidad, progreso=None):
+    def avisar(estado, detalle=""):
+        if progreso:
+            progreso(0, estado, detalle)
+
     carpeta_repo = CARPETA_REPOS / visibilidad / nombre
     url_clona = f"git@github.com:{GITHUB_USER}/{nombre}.git"
 
+    avisar("en_curso", nombre)
     try:
         subprocess.run(
             ["git", "clone", url_clona, str(carpeta_repo)],
@@ -109,23 +132,35 @@ def clonar_repo(nombre, visibilidad):
             text=True,
             timeout=TIMEOUT_GIT,
         )
+        avisar("ok", nombre)
         return f"Repositorio '{nombre}' clonado en {carpeta_repo} correctamente."
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        avisar("error", nombre)
         return f"Error al clonar '{nombre}'"
 
 
-def clonar_todos():
+def clonar_todos(progreso=None):
+    def avisar(indice, estado, detalle=""):
+        if progreso:
+            progreso(indice, estado, detalle)
+
+    avisar(0, "en_curso")
     try:
         repos = obtener_repos()
     except RuntimeError as error:
+        avisar(0, "error", str(error))
         return str(error), "error"
+    avisar(0, "ok", f"{len(repos)} repositorio(s)")
 
+    avisar(1, "en_curso")
     clonados = 0
     errores = 0
+    total = len(repos)
 
-    for repo in repos:
+    for posicion, repo in enumerate(repos, start=1):
         nombre = repo["name"]
         carpeta_repo = CARPETA_REPOS / ("privado" if repo["private"] else "publico") / nombre
+        avisar(1, "en_curso", f"{posicion}/{total} · {nombre}")
 
         if carpeta_repo.exists():
             continue
@@ -143,7 +178,9 @@ def clonar_todos():
             errores += 1
 
     if errores:
+        avisar(1, "error", f"{clonados} clonados, {errores} con errores")
         return f"{clonados} repositorio(s) clonados y {errores} con errores en {CARPETA_REPOS}", "error"
+    avisar(1, "ok", f"{clonados} clonado(s)")
     return f"Todos los repositorios han sido clonados en {CARPETA_REPOS} correctamente", "success"
 
 
@@ -196,15 +233,33 @@ def hacer_commit(carpeta_repo, archivos, mensaje):
     return commit.returncode == 0
 
 
-def hacer_push(carpeta_repo):
+def hacer_push(carpeta_repo, progreso=None):
+    def avisar(estado, detalle=""):
+        if progreso:
+            progreso(0, estado, detalle)
+
+    avisar("en_curso")
     push = _git(carpeta_repo, "push", "origin", "main", check=False, capturar=True)
-    return push.returncode == 0
+    if push.returncode == 0:
+        avisar("ok")
+        return True
+    avisar("error", _detalle(push) or "git push falló")
+    return False
 
 
-def hacer_pull(carpeta_repo):
+def hacer_pull(carpeta_repo, progreso=None):
     """Trae los cambios remotos de la rama actual del repo local."""
+    def avisar(estado, detalle=""):
+        if progreso:
+            progreso(0, estado, detalle)
+
+    avisar("en_curso")
     pull = _git(carpeta_repo, "pull", check=False, capturar=True)
-    return pull.returncode == 0
+    if pull.returncode == 0:
+        avisar("ok")
+        return True
+    avisar("error", _detalle(pull) or "git pull falló")
+    return False
 
 
 def hacer_fetch(carpeta_repo):

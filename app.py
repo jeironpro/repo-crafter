@@ -14,6 +14,8 @@ from config import GITHUB_USER, CARPETA_REPOS, YEAR, SECRET_KEY, validar_configu
 import github_api
 import git_ops
 import resumen
+import tareas
+import trabajos
 
 validar_configuracion()
 
@@ -620,6 +622,66 @@ def crea_tag(visibilidad, nombre):
         flash("Error al crear o enviar el tag", "error")
 
     return redirect("/")
+
+
+@app.route("/tareas", methods=["GET"])
+def listar_tareas():
+    return {"tareas": tareas.listar()}
+
+
+@app.route("/tareas/<tarea_id>", methods=["GET"])
+def ver_tarea(tarea_id):
+    tarea = tareas.obtener(tarea_id)
+    if tarea is None:
+        abort(404)
+    return tarea
+
+
+@app.route("/tareas/crea_repo", methods=["POST"])
+def tarea_crea_repo():
+    nombre = request.form.get("nombre")
+    visibilidad = request.form.get("visibilidad") == "si"
+    gitignore = (request.form.get("gitignore") or "").strip()
+
+    if (
+        not nombre
+        or nombre in {".", ".."}
+        or nombre.startswith("-")
+        or not NOMBRE_REPO_RE.match(nombre)
+    ):
+        return {"error": "Debes indicar un nombre de repositorio válido"}, 400
+
+    if gitignore and gitignore not in github_api.obtener_templates_gitignore():
+        return {"error": "El template de .gitignore seleccionado no es válido"}, 400
+
+    tarea_id = trabajos.lanzar_crea_repo(nombre, visibilidad, gitignore)
+    return {"id": tarea_id}, 202
+
+
+@app.route("/tareas/clona_todos", methods=["POST"])
+def tarea_clona_todos():
+    tarea_id = trabajos.lanzar_clonar_todos()
+    return {"id": tarea_id}, 202
+
+
+@app.route("/tareas/push_repo/<visibilidad>/<nombre>", methods=["POST"])
+def tarea_push_repo(visibilidad, nombre):
+    carpeta_repo = ruta_repo(visibilidad, nombre)
+    if not carpeta_repo.exists():
+        return {"error": f"El repositorio local '{nombre}' no existe"}, 404
+
+    tarea_id = trabajos.lanzar_push(carpeta_repo, nombre)
+    return {"id": tarea_id}, 202
+
+
+@app.route("/tareas/pull_repo/<visibilidad>/<nombre>", methods=["POST"])
+def tarea_pull_repo(visibilidad, nombre):
+    carpeta_repo = ruta_repo(visibilidad, nombre)
+    if not carpeta_repo.exists():
+        return {"error": f"El repositorio local '{nombre}' no existe"}, 404
+
+    tarea_id = trabajos.lanzar_pull(carpeta_repo, nombre)
+    return {"id": tarea_id}, 202
 
 
 if __name__ == "__main__":
