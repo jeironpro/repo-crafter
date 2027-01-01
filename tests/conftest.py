@@ -3,6 +3,7 @@ import os
 os.environ.setdefault("GITHUB_USER", "usuario-test")
 os.environ.setdefault("GITHUB_EMAIL", "correo@test.com")
 os.environ.setdefault("GITHUB_TOKEN", "token-test")
+os.environ.setdefault("APP_PASSWORD", "clave-test")
 
 import pytest
 
@@ -54,6 +55,15 @@ def repo_falso():
 
 @pytest.fixture()
 def cliente():
+    app_flask.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+    with app_flask.test_client() as cliente:
+        with cliente.session_transaction() as sesion:
+            sesion["autenticado"] = True
+        yield cliente
+
+
+@pytest.fixture()
+def cliente_anonimo():
     app_flask.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
     with app_flask.test_client() as cliente:
         yield cliente
