@@ -39,6 +39,24 @@
 .mensaje.error { --msg-edge: var(--color-accent-3-deep); }
 .mensaje.error::before { content: "error"; font-family: "Material Symbols Outlined"; color: var(--color-accent-3-deep); font-size: 20px; line-height: 1.3; }
 
+.mensaje__cerrar {
+  margin-left: auto;
+  flex: 0 0 auto;
+  width: 1.5rem;
+  height: 1.5rem;
+  display: inline-grid;
+  place-items: center;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--color-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.mensaje__cerrar:hover { color: var(--color-accent-3-deep); background: var(--tint-coral); }
+.mensaje__cerrar:focus-visible { outline-offset: 0; }
+
 @keyframes mensaje-entra {
   from { opacity: 0; transform: translateY(12px) scale(0.98); }
   to { opacity: 1; transform: none; }

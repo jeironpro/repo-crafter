@@ -1,3 +1,22 @@
+// Accesibilidad de modales: role dialog y cierre como botón real
+[...document.querySelectorAll('.contenedor-modal')].forEach(contenedor => {
+    const modal = contenedor.querySelector('.modal');
+    if (modal) {
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+    }
+
+    contenedor.querySelectorAll('.cabecera-modal > span.material-symbols-outlined[id]').forEach(icono => {
+        const boton = document.createElement('button');
+        boton.type = 'button';
+        boton.id = icono.id;
+        boton.className = icono.className;
+        boton.setAttribute('aria-label', 'Cerrar');
+        boton.textContent = icono.textContent;
+        icono.replaceWith(boton);
+    });
+});
+
 const botonesCambiaNombreRepo = document.querySelectorAll(".boton-cambiar-nombre-repo");
 const modalCambiaNombreRepo = document.getElementById('modal-cambiar-nombre-repo');
 const formularioCambiaNombreRepo = document.getElementById('form-cambiar-nombre-repo');
