@@ -86,7 +86,7 @@
 .control input:focus-visible, .control select:focus-visible, .control textarea:focus-visible {
   outline: none;
   background: var(--ui-surface-2);
-  border-color: var(--ui-lime);
+  border-color: var(--ui-accent);
   box-shadow: 0 0 0 3px oklch(88% 0.20 128 / 0.18);
 }
 
@@ -115,9 +115,9 @@ legend {
 }
 .radio-group label:hover { transform: translateY(-1px); border-color: var(--ui-border-strong); }
 .radio-group input:checked + label {
-  background: var(--ui-lime-soft);
-  border-color: var(--ui-lime);
-  color: var(--ui-lime);
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
 }
 .radio-group input:focus-visible + label { outline: 2px solid var(--ui-cyan); outline-offset: 3px; }
 
@@ -139,9 +139,9 @@ legend {
 }
 .breadcrumb button:hover { background: var(--ui-cyan-soft); border-color: oklch(84% 0.13 195 / 0.5); color: var(--ui-cyan); }
 .breadcrumb button[aria-current="location"] {
-  background: var(--ui-lime-soft);
-  border-color: var(--ui-lime);
-  color: var(--ui-lime);
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
 }
 .breadcrumb button:focus-visible { outline-offset: 0; }
 
@@ -279,7 +279,7 @@ legend {
 #lista-archivos .elemento input[type="checkbox"] {
   width: 16px;
   height: 16px;
-  accent-color: var(--ui-lime);
+  accent-color: var(--ui-accent);
   flex: 0 0 auto;
 }
 

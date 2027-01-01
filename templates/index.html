@@ -8,7 +8,7 @@
     <script>document.documentElement.classList.add('js');</script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
         rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/mensaje.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/confirmacion.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tareas.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/paleta.css') }}">
 </head>
 <body>
     <a class="sr-only skip-link" href="#contenido">Saltar al contenido</a>
@@ -26,85 +27,70 @@
         <span class="aurora__blob aurora__blob--c"></span>
     </div>
 
-    <div class="app-shell">
-        <aside class="sidebar">
+    <div class="app-shell" id="app-shell">
+        <aside class="sidebar" aria-label="Navegación">
             <div class="sidebar__brand">
                 <span class="marca" aria-hidden="true"><span class="material-symbols-outlined">folder_open</span></span>
                 <div class="sidebar__title">
                     <h1>Repo Crafter</h1>
-                    <p class="sidebar__tagline">Consola personal de repositorios</p>
+                    <p class="sidebar__tagline">Consola de repositorios</p>
                 </div>
+                <button type="button" class="boton-colapsar" id="boton-colapsar" title="Colapsar barra (Ctrl+B)" aria-label="Colapsar barra lateral" aria-expanded="true">
+                    <span class="material-symbols-outlined" aria-hidden="true">left_panel_close</span>
+                </button>
             </div>
 
-            <div class="estadisticas-globales">
-                <div class="contenedor-estadisticas privados">
-                    <span class="icono-tile" aria-hidden="true">
-                        <span class="material-symbols-outlined">folder_off</span>
-                    </span>
-                    <div class="etiqueta-valor">
-                        <span class="etiqueta">Privados</span>
-                        <span class="valor">{{ repos_privados }}</span>
-                    </div>
-                </div>
-                <div class="contenedor-estadisticas publicos">
-                    <span class="icono-tile" aria-hidden="true">
-                        <span class="material-symbols-outlined">folder_open</span>
-                    </span>
-                    <div class="etiqueta-valor">
-                        <span class="etiqueta">Públicos</span>
-                        <span class="valor">{{ repos_publicos }}</span>
-                    </div>
-                </div>
-                <div class="contenedor-estadisticas total">
-                    <span class="icono-tile" aria-hidden="true">
-                        <span class="material-symbols-outlined">folder_copy</span>
-                    </span>
-                    <div class="etiqueta-valor">
-                        <span class="etiqueta">Totales</span>
-                        <span class="valor">{{ total_repos }}</span>
-                    </div>
-                </div>
-                <div class="contenedor-estadisticas paginas-creadas">
-                    <span class="icono-tile" aria-hidden="true">
-                        <span class="material-symbols-outlined">docs_add_on</span>
-                    </span>
-                    <div class="etiqueta-valor">
-                        <span class="etiqueta">Pages</span>
-                        <span class="valor">{{ paginas_creadas }}</span>
-                    </div>
-                </div>
+            <div class="sidebar__seccion">
+                <p class="sidebar__etiqueta">Vistas</p>
+                <button type="button" class="nav-item vista is-activo" data-vista="">
+                    <span class="material-symbols-outlined" aria-hidden="true">list</span>
+                    <span class="nav-item__texto">Todos los repos</span>
+                </button>
+                <button type="button" class="nav-item vista" data-vista="publico">
+                    <span class="material-symbols-outlined" aria-hidden="true">public</span>
+                    <span class="nav-item__texto">Públicos</span>
+                </button>
+                <button type="button" class="nav-item vista" data-vista="privado">
+                    <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                    <span class="nav-item__texto">Privados</span>
+                </button>
+                <button type="button" class="nav-item vista" data-vista="creada">
+                    <span class="material-symbols-outlined" aria-hidden="true">language</span>
+                    <span class="nav-item__texto">Con Pages</span>
+                </button>
             </div>
 
-            <div class="contenedor-acciones">
+            <div class="sidebar__seccion contenedor-acciones">
+                <p class="sidebar__etiqueta">Acciones</p>
                 <div class="acciones">
-                    <button type="button" class="btn btn--lime" id="abrir-modal-crea-repo">
+                    <button type="button" class="nav-item" id="abrir-modal-crea-repo">
                         <span class="material-symbols-outlined" aria-hidden="true">add</span>
-                        Crear repo
+                        <span class="nav-item__texto">Crear repo</span>
                     </button>
-                    <button type="button" class="btn btn--soft" id="abrir-modal-clona-repos">
+                    <button type="button" class="nav-item" id="abrir-modal-clona-repos">
                         <span class="material-symbols-outlined" aria-hidden="true">content_copy</span>
-                        Clonar todo
+                        <span class="nav-item__texto">Clonar todo</span>
                     </button>
                     <div class="menu-resumen">
-                        <button type="button" class="btn btn--soft" id="boton-resumen" aria-haspopup="true" aria-expanded="false">
+                        <button type="button" class="nav-item" id="boton-resumen" aria-haspopup="true" aria-expanded="false">
                             <span class="material-symbols-outlined" aria-hidden="true">docs</span>
-                            Generar resumen
-                            <span class="material-symbols-outlined menu-resumen__chevron" aria-hidden="true">expand_more</span>
+                            <span class="nav-item__texto">Generar resumen</span>
+                            <span class="material-symbols-outlined nav-item__atajo" aria-hidden="true">unfold_more</span>
                         </button>
                         <div class="menu-resumen__lista" id="menu-resumen-lista" hidden>
                             <a href="/resumen">PDF</a>
                             <a href="/resumen?formato=docx">Word (.docx)</a>
                         </div>
                     </div>
-                    <button type="button" class="btn btn--soft" id="abrir-seleccion" aria-pressed="false">
+                    <button type="button" class="nav-item" id="abrir-seleccion" aria-pressed="false">
                         <span class="material-symbols-outlined" aria-hidden="true">checklist</span>
-                        Seleccionar
+                        <span class="nav-item__texto">Seleccionar</span>
+                        <span class="nav-item__atajo" aria-hidden="true">S</span>
                     </button>
                 </div>
             </div>
 
             <div class="sidebar__foot">
-                <p class="sidebar__statement">Todos tus repos,<br>en un solo panel.</p>
                 <span class="sidebar__hash">crear · clonar · commitear · enviar</span>
                 <form action="/logout" method="post" class="form-logout">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -117,17 +103,18 @@
         </aside>
 
         <div class="workspace">
-            <header class="cabecera">
-                <div class="cabecera__heading">
+            <header class="topbar">
+                <div class="topbar__titulo">
                     <span class="eyebrow"><span class="eyebrow__dot"></span>Repositorios</span>
-                    <h2 class="cabecera__title">Tus proyectos</h2>
+                    <h2>Tus proyectos</h2>
                 </div>
                 <div class="cabecera__tools">
                     <div class="buscador">
                         <span class="material-symbols-outlined search-icon" aria-hidden="true">search</span>
                         <input type="search" name="buscador" id="buscador"
-                            placeholder="Buscar por nombre, visibilidad o página"
+                            placeholder="Filtrar por nombre, visibilidad o página"
                             aria-label="Buscar repositorios">
+                        <span class="atajo-buscador" aria-hidden="true"><kbd>/</kbd></span>
                     </div>
                     <select name="filtro-tema" id="filtro-tema" aria-label="Filtrar por topic">
                         <option value="">Todos los topics</option>
@@ -135,6 +122,11 @@
                             <option value="{{ topic }}">{{ topic }} ({{count}})</option>
                         {% endfor %}
                     </select>
+                    <button type="button" class="btn btn--soft paleta-disparador" id="abrir-paleta" aria-haspopup="dialog">
+                        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                        Buscar o ejecutar
+                        <kbd>Ctrl K</kbd>
+                    </button>
                 </div>
             </header>
 
@@ -151,6 +143,45 @@
                 {% endif %}
                 {% endwith %}
 
+                <div class="estadisticas-globales">
+                    <div class="contenedor-estadisticas privados">
+                        <span class="icono-tile" aria-hidden="true">
+                            <span class="material-symbols-outlined">folder_off</span>
+                        </span>
+                        <div class="etiqueta-valor">
+                            <span class="etiqueta">Privados</span>
+                            <span class="valor">{{ repos_privados }}</span>
+                        </div>
+                    </div>
+                    <div class="contenedor-estadisticas publicos">
+                        <span class="icono-tile" aria-hidden="true">
+                            <span class="material-symbols-outlined">folder_open</span>
+                        </span>
+                        <div class="etiqueta-valor">
+                            <span class="etiqueta">Públicos</span>
+                            <span class="valor">{{ repos_publicos }}</span>
+                        </div>
+                    </div>
+                    <div class="contenedor-estadisticas total">
+                        <span class="icono-tile" aria-hidden="true">
+                            <span class="material-symbols-outlined">folder_copy</span>
+                        </span>
+                        <div class="etiqueta-valor">
+                            <span class="etiqueta">Totales</span>
+                            <span class="valor">{{ total_repos }}</span>
+                        </div>
+                    </div>
+                    <div class="contenedor-estadisticas paginas-creadas">
+                        <span class="icono-tile" aria-hidden="true">
+                            <span class="material-symbols-outlined">docs_add_on</span>
+                        </span>
+                        <div class="etiqueta-valor">
+                            <span class="etiqueta">Pages</span>
+                            <span class="valor">{{ paginas_creadas }}</span>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="barra-seleccion" id="barra-seleccion" hidden>
                     <span class="material-symbols-outlined barra-seleccion__icono" aria-hidden="true">select_all</span>
                     <span class="barra-seleccion__info" id="seleccion-conteo">0 seleccionados</span>
@@ -165,111 +196,132 @@
                     </div>
                 </div>
 
-                <div class="contenedor-repos">
-                    {% for repo in repos %}
-                        <div class="tarjeta-repo"
-                            data-topics="{{ repo.topics | join(',') }}"
-                            data-visibilidad="{{ 'privado' if repo.private else 'publico' }}"
-                            data-pagina="{% if repo.private %}no-disponible{% elif repo.has_pages %}creada{% else %}sin-creacion{% endif %}">
-                            <div class="tarjeta-header">
-                                <h3 class="tarjeta-nombre">
-                                    <span class="repo-icon-tile" aria-hidden="true"><span class="material-symbols-outlined">folder</span></span>
-                                    <a href="{{ repo.svn_url }}" target="_blank" rel="noopener" class="enlace-repo">
-                                        {{ repo.name }}
-                                    </a>
-                                    {% if repo.topics %}
-                                    <span class="topic-badges">
-                                        {% for topic in repo.topics %}
-                                        <span class="topic-badge">{{ topic }}</span>
-                                        {% endfor %}
-                                    </span>
-                                    {% endif %}
-                                    <span class="material-symbols-outlined chevron-acordeon" aria-hidden="true">expand_more</span>
-                                </h3>
-                                <div class="tarjeta-acciones">
-                                    <div class="tarjeta-meta">
-                                        <div class="meta-grupo">
-                                            <span class="chip {{ 'chip--privado' if repo.private else 'chip--publico' }}">
-                                                <span class="material-symbols-outlined" aria-hidden="true">{{ 'lock' if repo.private else 'public' }}</span>
-                                                {{ 'Privado' if repo.private else 'Público' }}
-                                            </span>
-                                            <form action="/cambiar_visibilidad/{{ repo.name }}" method="post">
-                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                                <label class="visibilidad">
-                                                    <input type="checkbox" name="cambia-visibilidad" id="cambia-visibilidad-{{ loop.index }}" {% if repo.private %} checked {% endif %}>
-                                                    <span class="deslizante"></span>
-                                                    <span class="sr-only">Cambiar visibilidad</span>
-                                                </label>
-                                            </form>
+                <div class="consola">
+                    <div class="consola__cabecera" aria-hidden="true">
+                        <span>Repositorio</span>
+                        <span>Estado</span>
+                        <span>Acciones</span>
+                    </div>
+                    <div class="contenedor-repos">
+                        {% for repo in repos %}
+                            <div class="tarjeta-repo"
+                                data-topics="{{ repo.topics | join(',') }}"
+                                data-visibilidad="{{ 'privado' if repo.private else 'publico' }}"
+                                data-pagina="{% if repo.private %}no-disponible{% elif repo.has_pages %}creada{% else %}sin-creacion{% endif %}">
+                                <div class="tarjeta-header">
+                                    <h3 class="tarjeta-nombre">
+                                        <span class="repo-icon-tile" aria-hidden="true"><span class="material-symbols-outlined">folder</span></span>
+                                        <a href="{{ repo.svn_url }}" target="_blank" rel="noopener" class="enlace-repo">
+                                            {{ repo.name }}
+                                        </a>
+                                        {% if repo.topics %}
+                                        <span class="topic-badges">
+                                            {% for topic in repo.topics %}
+                                            <span class="topic-badge">{{ topic }}</span>
+                                            {% endfor %}
+                                        </span>
+                                        {% endif %}
+                                        <span class="material-symbols-outlined chevron-acordeon" aria-hidden="true">expand_more</span>
+                                    </h3>
+                                    <div class="tarjeta-acciones">
+                                        <div class="tarjeta-meta">
+                                            <div class="meta-grupo">
+                                                <span class="chip {{ 'chip--privado' if repo.private else 'chip--publico' }}">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">{{ 'lock' if repo.private else 'public' }}</span>
+                                                    {{ 'Privado' if repo.private else 'Público' }}
+                                                </span>
+                                                <form action="/cambiar_visibilidad/{{ repo.name }}" method="post">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <label class="visibilidad">
+                                                        <input type="checkbox" name="cambia-visibilidad" id="cambia-visibilidad-{{ loop.index }}" {% if repo.private %} checked {% endif %}>
+                                                        <span class="deslizante"></span>
+                                                        <span class="sr-only">Cambiar visibilidad</span>
+                                                    </label>
+                                                </form>
+                                            </div>
+                                            <div class="meta-grupo">
+                                                {% if repo.private %}
+                                                <span class="chip chip--neutro">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">visibility_off</span>
+                                                    No disponible
+                                                </span>
+                                                {% elif repo.has_pages %}
+                                                <span class="chip chip--pagina">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">language</span>
+                                                    <a href="https://{{ repo.owner.login }}.github.io/{{ repo.name }}" target="_blank" rel="noopener" class="enlace-pagina">Creada</a>
+                                                </span>
+                                                {% else %}
+                                                <span class="chip chip--neutro">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">language</span>
+                                                    Sin creación
+                                                </span>
+                                                {% endif %}
+                                                {% if not repo.private %}
+                                                <form action="/crea_elimina_pagina/{{ repo.name }}" method="post">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <label class="visibilidad">
+                                                        <input type="checkbox" name="crea-pagina" id="crea-pagina-{{ loop.index }}" {% if repo.has_pages %} checked {% endif %}>
+                                                        <span class="deslizante"></span>
+                                                        <span class="sr-only">Crear o eliminar página</span>
+                                                    </label>
+                                                </form>
+                                                {% endif %}
+                                            </div>
                                         </div>
-                                        <div class="meta-grupo">
-                                            {% if repo.private %}
-                                            <span class="chip chip--neutro">
-                                                <span class="material-symbols-outlined" aria-hidden="true">visibility_off</span>
-                                                No disponible
-                                            </span>
-                                            {% elif repo.has_pages %}
-                                            <span class="chip chip--pagina">
-                                                <span class="material-symbols-outlined" aria-hidden="true">language</span>
-                                                <a href="https://{{ repo.owner.login }}.github.io/{{ repo.name }}" target="_blank" rel="noopener" class="enlace-pagina">Creada</a>
-                                            </span>
-                                            {% else %}
-                                            <span class="chip chip--neutro">
-                                                <span class="material-symbols-outlined" aria-hidden="true">language</span>
-                                                Sin creación
-                                            </span>
-                                            {% endif %}
-                                            {% if not repo.private %}
-                                            <form action="/crea_elimina_pagina/{{ repo.name }}" method="post">
-                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                                <label class="visibilidad">
-                                                    <input type="checkbox" name="crea-pagina" id="crea-pagina-{{ loop.index }}" {% if repo.has_pages %} checked {% endif %}>
-                                                    <span class="deslizante"></span>
-                                                    <span class="sr-only">Crear o eliminar página</span>
-                                                </label>
-                                            </form>
-                                            {% endif %}
+                                        <div class="botones">
+                                            <button type="button" class="boton-renombrar boton-cambiar-nombre-repo" title="renombrar" aria-label="Renombrar {{ repo.name }}" data-nuevo_nombre="{{ repo.name }}">
+                                                <span class="material-symbols-outlined icono-renombrar" aria-hidden="true">edit</span>
+                                            </button>
+                                            <button type="button" class="boton-topics boton-topics-repo" title="editar topics" aria-label="Editar topics de {{ repo.name }}" data-nombre="{{ repo.name }}" data-topics="{{ repo.topics | join(',') }}">
+                                                <span class="material-symbols-outlined icono-topics" aria-hidden="true">sell</span>
+                                            </button>
+                                            <button type="button" class="boton-archivos boton-archivos-repo" title="ver archivos" aria-label="Ver archivos de {{ repo.name }}" data-nombre="{{ repo.name }}">
+                                                <span class="material-symbols-outlined icono-archivos" aria-hidden="true">folder_open</span>
+                                            </button>
+                                            <button type="button" class="boton-clonar" title="clonar" aria-label="Clonar {{ repo.name }}" data-nombre="{{ repo.name }}" data-visibilidad="{{ 'privado' if repo.private else 'publico' }}">
+                                                <span class="material-symbols-outlined icono-clonar" aria-hidden="true">content_copy</span>
+                                            </button>
+                                            <button type="button" class="boton-about boton-about-repo" title="gestionar about" aria-label="Gestionar about de {{ repo.name }}" data-nombre="{{ repo.name }}">
+                                                <span class="material-symbols-outlined icono-about" aria-hidden="true">description</span>
+                                            </button>
+                                            <button type="button" class="boton-pull boton-pull-repo" title="hacer pull" aria-label="Hacer pull en {{ repo.name }}" data-nombre="{{ repo.name }}" data-visibilidad="{{ 'privado' if repo.private else 'publico' }}">
+                                                <span class="material-symbols-outlined icono-pull" aria-hidden="true">download</span>
+                                            </button>
+                                            <button type="button" class="boton-fetch boton-fetch-repo" title="hacer fetch" aria-label="Hacer fetch en {{ repo.name }}" data-nombre="{{ repo.name }}" data-visibilidad="{{ 'privado' if repo.private else 'publico' }}">
+                                                <span class="material-symbols-outlined icono-fetch" aria-hidden="true">sync</span>
+                                            </button>
+                                            <button type="button" class="boton-confirmar" title="confirmar" aria-label="Commit en {{ repo.name }}" data-nombre="{{ repo.name }}" data-visibilidad="{{ 'privado' if repo.private else 'publico' }}">
+                                                <span class="material-symbols-outlined icono-confirmar" aria-hidden="true">heap_snapshot_large</span>
+                                            </button>
+                                            <button type="button" class="boton-actualizar" title="actualizar" aria-label="Push de {{ repo.name }}" data-nombre="{{ repo.name }}" data-visibilidad="{{ 'privado' if repo.private else 'publico' }}">
+                                                <span class="material-symbols-outlined icono-actualizar" aria-hidden="true">update</span>
+                                            </button>
+                                            <button type="button" class="boton-taguear" title="taguear" aria-label="Taguear {{ repo.name }}" data-nombre="{{ repo.name }}" data-visibilidad="{{ 'privado' if repo.private else 'publico' }}">
+                                                <span class="material-symbols-outlined icono-taguear" aria-hidden="true">loyalty</span>
+                                            </button>
+                                            <button type="button" class="boton-eliminar" title="eliminar" aria-label="Eliminar {{ repo.name }}" data-nombre="{{ repo.name }}">
+                                                <span class="material-symbols-outlined icono-eliminar" aria-hidden="true">delete</span>
+                                            </button>
                                         </div>
-                                    </div>
-                                    <div class="botones">
-                                        <button type="button" class="boton-renombrar boton-cambiar-nombre-repo" title="renombrar" aria-label="Renombrar {{ repo.name }}" data-nuevo_nombre="{{ repo.name }}">
-                                            <span class="material-symbols-outlined icono-renombrar" aria-hidden="true">edit</span>
-                                        </button>
-                                        <button type="button" class="boton-topics boton-topics-repo" title="editar topics" aria-label="Editar topics de {{ repo.name }}" data-nombre="{{ repo.name }}" data-topics="{{ repo.topics | join(',') }}">
-                                            <span class="material-symbols-outlined icono-topics" aria-hidden="true">sell</span>
-                                        </button>
-                                        <button type="button" class="boton-archivos boton-archivos-repo" title="ver archivos" aria-label="Ver archivos de {{ repo.name }}" data-nombre="{{ repo.name }}">
-                                            <span class="material-symbols-outlined icono-archivos" aria-hidden="true">folder_open</span>
-                                        </button>
-                                        <button type="button" class="boton-clonar" title="clonar" aria-label="Clonar {{ repo.name }}" data-nombre="{{ repo.name }}" data-visibilidad="{{ 'privado' if repo.private else 'publico' }}">
-                                            <span class="material-symbols-outlined icono-clonar" aria-hidden="true">content_copy</span>
-                                        </button>
-                                        <button type="button" class="boton-about boton-about-repo" title="gestionar about" aria-label="Gestionar about de {{ repo.name }}" data-nombre="{{ repo.name }}">
-                                            <span class="material-symbols-outlined icono-about" aria-hidden="true">description</span>
-                                        </button>
-                                        <button type="button" class="boton-pull boton-pull-repo" title="hacer pull" aria-label="Hacer pull en {{ repo.name }}" data-nombre="{{ repo.name }}" data-visibilidad="{{ 'privado' if repo.private else 'publico' }}">
-                                            <span class="material-symbols-outlined icono-pull" aria-hidden="true">download</span>
-                                        </button>
-                                        <button type="button" class="boton-fetch boton-fetch-repo" title="hacer fetch" aria-label="Hacer fetch en {{ repo.name }}" data-nombre="{{ repo.name }}" data-visibilidad="{{ 'privado' if repo.private else 'publico' }}">
-                                            <span class="material-symbols-outlined icono-fetch" aria-hidden="true">sync</span>
-                                        </button>
-                                        <button type="button" class="boton-confirmar" title="confirmar" aria-label="Commit en {{ repo.name }}" data-nombre="{{ repo.name }}" data-visibilidad="{{ 'privado' if repo.private else 'publico' }}">
-                                            <span class="material-symbols-outlined icono-confirmar" aria-hidden="true">heap_snapshot_large</span>
-                                        </button>
-                                        <button type="button" class="boton-actualizar" title="actualizar" aria-label="Push de {{ repo.name }}" data-nombre="{{ repo.name }}" data-visibilidad="{{ 'privado' if repo.private else 'publico' }}">
-                                            <span class="material-symbols-outlined icono-actualizar" aria-hidden="true">update</span>
-                                        </button>
-                                        <button type="button" class="boton-taguear" title="taguear" aria-label="Taguear {{ repo.name }}" data-nombre="{{ repo.name }}" data-visibilidad="{{ 'privado' if repo.private else 'publico' }}">
-                                            <span class="material-symbols-outlined icono-taguear" aria-hidden="true">loyalty</span>
-                                        </button>
-                                        <button type="button" class="boton-eliminar" title="eliminar" aria-label="Eliminar {{ repo.name }}" data-nombre="{{ repo.name }}">
-                                            <span class="material-symbols-outlined icono-eliminar" aria-hidden="true">delete</span>
-                                        </button>
                                     </div>
                                 </div>
                             </div>
+                        {% endfor %}
+                    </div>
+                    <p class="consola__vacio" id="vacio-repos">Ningún repositorio coincide con el filtro actual.</p>
+                </div>
+
+                <!-- Paleta de comandos -->
+                <div class="paleta-modal" id="paleta" hidden>
+                    <div class="paleta__caja" role="dialog" aria-modal="true" aria-label="Paleta de comandos">
+                        <div class="paleta__busqueda">
+                            <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                            <input type="text" id="input-paleta" placeholder="Busca un repositorio o escribe una acción…" autocomplete="off" aria-controls="lista-paleta" aria-label="Comandos">
+                            <kbd>Esc</kbd>
                         </div>
-                    {% endfor %}
+                        <ul class="paleta__lista" id="lista-paleta" role="listbox"></ul>
+                        <p class="paleta__vacio" id="paleta-vacio" hidden>Sin resultados</p>
+                    </div>
                 </div>
 
                 <!-- Modal cambiar nombre repo -->
@@ -589,6 +641,7 @@
                 </button>
                 <input type="hidden" id="csrf-token-tareas" value="{{ csrf_token() }}">
             </div>
+
             <footer>
                 <div class="footer__inner">
                     <span>&copy; {{ year }} — JeironPro</span>
@@ -614,6 +667,8 @@
     <script src="{{ url_for('static', filename='js/about.js') }}"></script>
     <script src="{{ url_for('static', filename='js/sincronizar.js') }}"></script>
     <script src="{{ url_for('static', filename='js/seleccion.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/interfaz.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/command-palette.js') }}"></script>
     <script src="{{ url_for('static', filename='js/tareas.js') }}"></script>
 </body>
 </html>

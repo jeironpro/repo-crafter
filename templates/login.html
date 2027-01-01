@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="shortcut icon" href="{{ url_for('static', filename='icon/repo-crafter.png') }}" type="image/x-icon">
     <title>Acceso · Repo Crafter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
     <style>
         *, *::before, *::after { box-sizing: border-box; }
         html, body { margin: 0; min-height: 100%; }
@@ -13,100 +16,109 @@
             display: grid;
             place-items: center;
             padding: 1.5rem;
-            font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-            color: #f4f7ff;
+            color-scheme: dark;
+            font-family: "Geist", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+            color: oklch(97% 0.004 260);
             background:
-                radial-gradient(900px 600px at 80% 0%, rgba(167, 139, 250, 0.28), transparent 60%),
-                radial-gradient(800px 500px at 10% 100%, rgba(94, 234, 212, 0.18), transparent 55%),
-                #0b1020;
+                radial-gradient(720px 420px at 75% 0%, oklch(80% 0.16 260 / 0.16), transparent 65%),
+                linear-gradient(oklch(100% 0 0 / 0.025) 1px, transparent 1px),
+                linear-gradient(90deg, oklch(100% 0 0 / 0.025) 1px, transparent 1px),
+                oklch(12.5% 0.010 260);
+            background-size: auto, 48px 48px, 48px 48px, auto;
         }
         .tarjeta {
-            width: min(24rem, 100%);
-            padding: 2rem 1.75rem;
-            background: linear-gradient(180deg, rgba(30, 38, 62, 0.9), rgba(17, 22, 38, 0.96));
-            border: 1px solid rgba(148, 163, 184, 0.22);
-            border-radius: 20px;
-            box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(200, 255, 94, 0.06);
+            width: min(23rem, 100%);
+            padding: 1.75rem 1.65rem 1.6rem;
+            background: oklch(16.5% 0.012 260);
+            border: 1px solid oklch(27% 0.012 260);
+            border-radius: 16px;
+            box-shadow: 0 30px 70px -30px oklch(3% 0.01 260 / 0.95);
         }
         .marca {
             display: inline-grid;
             place-items: center;
-            width: 46px;
-            height: 46px;
-            border-radius: 14px;
-            margin-bottom: 1.1rem;
-            font-size: 1.4rem;
-            background: linear-gradient(135deg, #c8ff5e, #5eead4);
-            color: #101828;
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            margin-bottom: 1rem;
+            background: oklch(97% 0.004 260);
+            color: oklch(14% 0.01 260);
         }
+        .marca svg { width: 19px; height: 19px; }
         h1 {
-            margin: 0 0 0.35rem;
-            font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
-            font-size: 1.5rem;
+            margin: 0 0 0.3rem;
+            font-size: 1.25rem;
+            font-weight: 600;
             letter-spacing: -0.02em;
         }
-        p.ayuda { margin: 0 0 1.4rem; font-size: 0.88rem; color: #9aa6c0; line-height: 1.5; }
+        p.ayuda {
+            margin: 0 0 1.3rem;
+            font-size: 0.84rem;
+            color: oklch(58% 0.012 260);
+            line-height: 1.5;
+        }
         label {
             display: block;
-            margin-bottom: 0.45rem;
-            font-family: ui-monospace, "JetBrains Mono", monospace;
-            font-size: 10.5px;
+            margin-bottom: 0.4rem;
+            font-family: "Geist Mono", ui-monospace, monospace;
+            font-size: 9.5px;
             letter-spacing: 0.1em;
             text-transform: uppercase;
-            color: #9aa6c0;
+            color: oklch(58% 0.012 260);
         }
         input[type="password"] {
             width: 100%;
-            padding: 0.8rem 0.95rem;
+            padding: 0.65rem 0.8rem;
             font: inherit;
-            font-size: 0.92rem;
-            color: #f4f7ff;
-            background: rgba(15, 20, 36, 0.85);
-            border: 1px solid rgba(148, 163, 184, 0.28);
-            border-radius: 12px;
+            font-size: 0.9rem;
+            color: oklch(97% 0.004 260);
+            background: oklch(13% 0.011 260);
+            border: 1px solid oklch(27% 0.012 260);
+            border-radius: 8px;
             outline: none;
-            transition: border-color 160ms ease, box-shadow 160ms ease;
+            transition: border-color 140ms ease, box-shadow 140ms ease;
         }
+        input[type="password"]:hover { border-color: oklch(37% 0.016 260); }
         input[type="password"]:focus-visible {
-            border-color: #c8ff5e;
-            box-shadow: 0 0 0 3px rgba(200, 255, 94, 0.18);
+            border-color: oklch(87% 0.190 128);
+            box-shadow: 0 0 0 3px oklch(87% 0.190 128 / 0.16);
         }
         .error {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
             margin: 0 0 1rem;
-            padding: 0.7rem 0.85rem;
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: #ffe4e6;
-            background: rgba(244, 63, 94, 0.16);
-            border: 1px solid rgba(244, 63, 94, 0.5);
-            border-radius: 12px;
+            padding: 0.55rem 0.7rem;
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: oklch(84% 0.1 18);
+            background: oklch(72% 0.170 18 / 0.14);
+            border: 1px solid oklch(72% 0.170 18 / 0.4);
+            border-radius: 8px;
         }
         button {
             width: 100%;
-            margin-top: 1.1rem;
-            padding: 0.8rem 1rem;
+            margin-top: 1rem;
+            padding: 0.65rem 1rem;
             font: inherit;
-            font-weight: 700;
-            font-size: 0.92rem;
-            color: #101828;
-            background: linear-gradient(135deg, #c8ff5e, #5eead4);
+            font-weight: 500;
+            font-size: 0.86rem;
+            color: oklch(14% 0.01 260);
+            background: oklch(87% 0.190 128);
             border: 0;
-            border-radius: 12px;
+            border-radius: 8px;
             cursor: pointer;
-            box-shadow: 0 12px 30px -14px rgba(200, 255, 94, 0.7);
-            transition: transform 140ms ease, filter 160ms ease;
+            transition: filter 140ms ease, transform 140ms ease;
         }
-        button:hover { transform: translateY(-1px); filter: brightness(1.05); }
+        button:hover { filter: brightness(1.05); }
         button:active { transform: translateY(1px); }
-        button:focus-visible { outline: 2px solid #5eead4; outline-offset: 3px; }
+        button:focus-visible { outline: 2px solid oklch(87% 0.190 128); outline-offset: 3px; }
     </style>
 </head>
 <body>
     <main class="tarjeta">
-        <span class="marca" aria-hidden="true">&#128193;</span>
+        <span class="marca" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            </svg>
+        </span>
         <h1>Repo Crafter</h1>
         <p class="ayuda">Esta consola puede borrar repositorios y hacer push. Introduce la contraseña local para entrar.</p>
         {% if error %}
