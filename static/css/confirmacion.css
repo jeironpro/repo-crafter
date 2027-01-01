@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--space-md, 1rem);
-  background: oklch(6% 0.01 260 / 0.65);
+  background: var(--ui-overlay);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -20,7 +20,7 @@
   color: var(--ui-ink);
   border: 1px solid var(--ui-border-strong);
   border-radius: var(--ui-radius-lg);
-  box-shadow: 0 30px 80px -24px oklch(3% 0.01 260 / 0.95);
+  box-shadow: 0 30px 80px -28px oklch(25% 0.02 260 / 0.35);
   animation: confirmacion-entra 200ms var(--ease-out);
 }
 

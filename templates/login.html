@@ -16,23 +16,23 @@
             display: grid;
             place-items: center;
             padding: 1.5rem;
-            color-scheme: dark;
+            color-scheme: light;
             font-family: "Geist", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-            color: oklch(97% 0.004 260);
+            color: oklch(23% 0.014 260);
             background:
-                radial-gradient(720px 420px at 75% 0%, oklch(80% 0.16 260 / 0.16), transparent 65%),
-                linear-gradient(oklch(100% 0 0 / 0.025) 1px, transparent 1px),
-                linear-gradient(90deg, oklch(100% 0 0 / 0.025) 1px, transparent 1px),
-                oklch(12.5% 0.010 260);
+                radial-gradient(720px 420px at 75% 0%, oklch(75% 0.12 250 / 0.12), transparent 65%),
+                linear-gradient(oklch(25% 0.02 260 / 0.045) 1px, transparent 1px),
+                linear-gradient(90deg, oklch(25% 0.02 260 / 0.045) 1px, transparent 1px),
+                oklch(98.2% 0.005 95);
             background-size: auto, 48px 48px, 48px 48px, auto;
         }
         .tarjeta {
             width: min(23rem, 100%);
             padding: 1.75rem 1.65rem 1.6rem;
-            background: oklch(16.5% 0.012 260);
-            border: 1px solid oklch(27% 0.012 260);
+            background: oklch(100% 0 0);
+            border: 1px solid oklch(91% 0.008 95);
             border-radius: 16px;
-            box-shadow: 0 30px 70px -30px oklch(3% 0.01 260 / 0.95);
+            box-shadow: 0 1px 2px oklch(25% 0.02 260 / 0.06), 0 24px 60px -30px oklch(25% 0.02 260 / 0.28);
         }
         .marca {
             display: inline-grid;
@@ -41,8 +41,8 @@
             height: 36px;
             border-radius: 10px;
             margin-bottom: 1rem;
-            background: oklch(97% 0.004 260);
-            color: oklch(14% 0.01 260);
+            background: oklch(23% 0.014 260);
+            color: oklch(99% 0 0);
         }
         .marca svg { width: 19px; height: 19px; }
         h1 {
@@ -54,7 +54,7 @@
         p.ayuda {
             margin: 0 0 1.3rem;
             font-size: 0.84rem;
-            color: oklch(58% 0.012 260);
+            color: oklch(53% 0.012 260);
             line-height: 1.5;
         }
         label {
@@ -64,33 +64,33 @@
             font-size: 9.5px;
             letter-spacing: 0.1em;
             text-transform: uppercase;
-            color: oklch(58% 0.012 260);
+            color: oklch(53% 0.012 260);
         }
         input[type="password"] {
             width: 100%;
             padding: 0.65rem 0.8rem;
             font: inherit;
             font-size: 0.9rem;
-            color: oklch(97% 0.004 260);
-            background: oklch(13% 0.011 260);
-            border: 1px solid oklch(27% 0.012 260);
+            color: oklch(23% 0.014 260);
+            background: oklch(98.2% 0.005 95);
+            border: 1px solid oklch(91% 0.008 95);
             border-radius: 8px;
             outline: none;
             transition: border-color 140ms ease, box-shadow 140ms ease;
         }
-        input[type="password"]:hover { border-color: oklch(37% 0.016 260); }
+        input[type="password"]:hover { border-color: oklch(84% 0.012 95); }
         input[type="password"]:focus-visible {
-            border-color: oklch(87% 0.190 128);
-            box-shadow: 0 0 0 3px oklch(87% 0.190 128 / 0.16);
+            border-color: oklch(50% 0.150 150);
+            box-shadow: 0 0 0 3px oklch(50% 0.150 150 / 0.16);
         }
         .error {
             margin: 0 0 1rem;
             padding: 0.55rem 0.7rem;
             font-size: 0.82rem;
             font-weight: 500;
-            color: oklch(84% 0.1 18);
-            background: oklch(72% 0.170 18 / 0.14);
-            border: 1px solid oklch(72% 0.170 18 / 0.4);
+            color: oklch(45% 0.19 20);
+            background: oklch(52% 0.200 20 / 0.10);
+            border: 1px solid oklch(52% 0.200 20 / 0.35);
             border-radius: 8px;
         }
         button {
@@ -100,16 +100,16 @@
             font: inherit;
             font-weight: 500;
             font-size: 0.86rem;
-            color: oklch(14% 0.01 260);
-            background: oklch(87% 0.190 128);
+            color: oklch(99% 0 0);
+            background: oklch(50% 0.150 150);
             border: 0;
             border-radius: 8px;
             cursor: pointer;
             transition: filter 140ms ease, transform 140ms ease;
         }
-        button:hover { filter: brightness(1.05); }
+        button:hover { filter: brightness(0.94); }
         button:active { transform: translateY(1px); }
-        button:focus-visible { outline: 2px solid oklch(87% 0.190 128); outline-offset: 3px; }
+        button:focus-visible { outline: 2px solid oklch(50% 0.150 150); outline-offset: 3px; }
     </style>
 </head>
 <body>

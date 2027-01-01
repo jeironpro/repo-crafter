@@ -81,36 +81,37 @@
   --dur-short:   220ms;
   --dur-long:    420ms;
 
-  /* ── Interfaz web: tema oscuro silencioso ───────────────── */
-  --ui-bg:            oklch(12.5% 0.010 260);
-  --ui-bg-2:          oklch(15% 0.012 260);
-  --ui-surface:       oklch(16.5% 0.012 260);
-  --ui-surface-2:     oklch(19.5% 0.014 260);
-  --ui-surface-solid: oklch(15.5% 0.012 260);
-  --ui-hover:         oklch(22% 0.016 260);
-  --ui-border:        oklch(27% 0.012 260);
-  --ui-border-strong: oklch(37% 0.016 260);
-  --ui-ink:           oklch(97% 0.004 260);
-  --ui-ink-2:         oklch(80% 0.008 260);
-  --ui-muted:         oklch(58% 0.012 260);
+  /* ── Interfaz web: tema claro silencioso ───────────────── */
+  --ui-bg:            oklch(98.2% 0.005 95);
+  --ui-bg-2:          oklch(96.5% 0.006 95);
+  --ui-surface:       oklch(100% 0 0);
+  --ui-surface-2:     oklch(97.3% 0.006 95);
+  --ui-surface-solid: oklch(100% 0 0);
+  --ui-hover:         oklch(94.5% 0.009 100);
+  --ui-border:        oklch(91% 0.008 95);
+  --ui-border-strong: oklch(84% 0.012 95);
+  --ui-ink:           oklch(23% 0.014 260);
+  --ui-ink-2:         oklch(40% 0.014 260);
+  --ui-muted:         oklch(53% 0.012 260);
 
-  --ui-accent:        oklch(87% 0.190 128);
-  --ui-accent-deep:   oklch(76% 0.170 128);
-  --ui-cyan:          oklch(80% 0.120 220);
-  --ui-violet:        oklch(76% 0.130 295);
-  --ui-rose:          oklch(72% 0.170 18);
-  --ui-amber:         oklch(84% 0.140 90);
+  --ui-accent:        oklch(50% 0.150 150);
+  --ui-accent-deep:   oklch(43% 0.140 150);
+  --ui-cyan:          oklch(48% 0.140 245);
+  --ui-violet:        oklch(48% 0.170 295);
+  --ui-rose:          oklch(52% 0.200 20);
+  --ui-amber:         oklch(56% 0.140 75);
 
-  --ui-accent-soft:   oklch(87% 0.190 128 / 0.12);
-  --ui-cyan-soft:     oklch(80% 0.120 220 / 0.12);
-  --ui-violet-soft:   oklch(76% 0.130 295 / 0.14);
-  --ui-rose-soft:     oklch(72% 0.170 18 / 0.14);
-  --ui-amber-soft:    oklch(84% 0.140 90 / 0.12);
+  --ui-accent-soft:   oklch(50% 0.150 150 / 0.11);
+  --ui-cyan-soft:     oklch(48% 0.140 245 / 0.10);
+  --ui-violet-soft:   oklch(48% 0.170 295 / 0.10);
+  --ui-rose-soft:     oklch(52% 0.200 20 / 0.12);
+  --ui-amber-soft:    oklch(56% 0.140 75 / 0.12);
 
-  --ui-shadow:        0 16px 40px -20px oklch(4% 0.01 260 / 0.9),
-                      0 1px 0 oklch(100% 0 0 / 0.03) inset;
-  --ui-shadow-hover:  0 20px 46px -22px oklch(4% 0.01 260 / 0.95),
-                      0 0 0 1px oklch(87% 0.19 128 / 0.22);
+  --ui-overlay:       oklch(25% 0.020 260 / 0.35);
+  --ui-shadow:        0 1px 2px oklch(25% 0.02 260 / 0.06),
+                      0 10px 30px -18px oklch(25% 0.02 260 / 0.18);
+  --ui-shadow-hover:  0 18px 40px -20px oklch(25% 0.02 260 / 0.22),
+                      0 0 0 1px oklch(50% 0.15 150 / 0.20);
 
   --ui-radius:        12px;
   --ui-radius-sm:     8px;

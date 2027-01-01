@@ -38,7 +38,7 @@
   padding: 0 0.3rem;
   font-size: 9.5px;
   font-weight: 600;
-  color: oklch(14% 0.01 260);
+  color: oklch(99% 0 0);
   background: var(--ui-accent);
   border-radius: 5px;
 }
@@ -52,7 +52,7 @@
   background: var(--ui-surface-2);
   border: 1px solid var(--ui-border-strong);
   border-radius: var(--ui-radius-lg);
-  box-shadow: 0 30px 80px -24px oklch(3% 0.01 260 / 0.95);
+  box-shadow: 0 30px 80px -28px oklch(25% 0.02 260 / 0.35);
   color: var(--ui-ink);
   overflow: hidden;
 }
@@ -111,8 +111,8 @@
   border: 1px solid var(--ui-border);
   border-radius: 10px;
 }
-.tarea--terminada { border-color: oklch(87% 0.19 128 / 0.35); }
-.tarea--error { border-color: oklch(72% 0.17 18 / 0.45); }
+.tarea--terminada { border-color: oklch(50% 0.15 150 / 0.35); }
+.tarea--error { border-color: oklch(52% 0.20 20 / 0.4); }
 
 .tarea__cabecera {
   display: flex;
