@@ -129,6 +129,7 @@ def instalar_falso_github(usuario, vacio=False):
 
     def responder(metodo, url, **kwargs):
         params = kwargs.get("params") or {}
+        print(f"[github-falso] {metodo.upper()} {url}", flush=True)
 
         if url == github_api.API_GITHUB and metodo == "get":
             pagina = int(params.get("page", 1) or 1)
@@ -213,11 +214,17 @@ def main():
 
     import config
     import app as modulo_app
+    from flask import request
 
     config.APP_PASSWORD = os.environ["APP_PASSWORD"]
     modulo_app.APP_PASSWORD = config.APP_PASSWORD
 
     instalar_falso_github(os.environ["GITHUB_USER"], vacio=args.vacio)
+
+    @modulo_app.app.after_request
+    def _registrar_peticion_local(respuesta):
+        print(f"[http-local] {request.method} {request.path} -> {respuesta.status_code}", flush=True)
+        return respuesta
 
     repos = modulo_app.github_api.obtener_repos()
     print(f"Datos falsos: {len(repos)} repositorios (usuario {os.environ['GITHUB_USER']})")
