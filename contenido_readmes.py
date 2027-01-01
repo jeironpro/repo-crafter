@@ -40,7 +40,7 @@ juego-7-letras/
         "voltear por parejas hasta encontrar todas las iguales.",
         ("Características", """- Tablero de cartas generado y barajado al azar en cada partida.
 - Mecánica de memoria clásica: se voltean dos cartas por turno y las parejas iguales permanecen descubiertas.
-- Control de estado del tablero para evitar jugadas invalidas mientras se comprueba una pareja.
+- Control de estado del tablero para evitar jugadas inválidas mientras se comprueba una pareja.
 - Botón de reinicio para empezar una partida nueva en cualquier momento.
 - Modal de victoria al completar todas las parejas, con opción de jugar de nuevo."""),
         ("Tecnologías", """- HTML5, CSS3 y JavaScript (ES6+), sin dependencias externas.
@@ -54,7 +54,7 @@ juego-memoriza-carta/
 ├── index.html
 ├── css/                   # estilos del tablero y las cartas
 ├── js/                    # lógica del juego
-├── img/                   # imagenes de las cartas
+├── img/                   # imágenes de las cartas
 └── LICENSE
 ```"""),
     ),
@@ -64,7 +64,7 @@ juego-memoriza-carta/
         ("Características", """- Tablero de 6 intentos por 5 letras con la palabra oculta seleccionada al azar.
 - Teclado en pantalla y entrada por teclado físico.
 - Comprobación de cada intento con retroalimentación visual letra a letra.
-- Mensajes de estado que guian al jugador durante la partida.
+- Mensajes de estado que guían al jugador durante la partida.
 - Banco de palabras cargado desde `json/palabras_ocultas.json`."""),
         ("Tecnologías", """- HTML5, CSS3 y JavaScript (ES6+), sin dependencias externas.
 - Datos de palabras en formato JSON."""),
@@ -130,7 +130,7 @@ juego-sopa-letras/
         "Juego de Sudoku clásico de 9x9 en el navegador: completa cada tablero sin repetir "
         "números en filas, columnas ni regiones.",
         ("Características", """- Tableros de 9x9 cargados desde `json/sudokus.json` y elegidos al azar.
-- Selección de casilla con el ratón o el teclado y entrada de números con el teclado numerico en pantalla.
+- Selección de casilla con el ratón o el teclado y entrada de números con el teclado numérico en pantalla.
 - Resaltado de la casilla activa para facilitar la lectura de la fila, la columna y la region.
 - Comprobación de victoria al completar el tablero correctamente, con modal de felicitación.
 - Botón de reinicio para volver a empezar el mismo tablero."""),
@@ -189,7 +189,7 @@ web-algoritmos/
 ```"""),
     ),
     "publico/web-calculadora": (
-        "Calculadora web con las operaciones aritmeticas basicas, pensada para usarse "
+        "Calculadora web con las operaciones aritméticas básicas, pensada para usarse "
         "directamente desde el navegador.",
         ("Características", """- Suma, resta, multiplicación y división.
 - Operaciones encadenadas con pantalla de resultado y limpieza total (AC).
@@ -202,7 +202,7 @@ web-algoritmos/
 web-calculadora/
 ├── index.html
 ├── css/                   # estilos de la calculadora
-├── js/                    # lógica de calculo
+├── js/                    # lógica de cálculo
 └── icon/                  # favicon
 ```"""),
     ),
@@ -220,7 +220,7 @@ web-calculadora/
 web-calculadora-edad/
 ├── index.html
 ├── css/                   # estilos de la interfaz
-├── js/                    # lógica del calculo de edad
+├── js/                    # lógica del cálculo de edad
 └── icon/                  # favicon
 ```"""),
     ),
@@ -265,7 +265,7 @@ web-codi-wiki/
         "Página de referencia con los códigos de estado HTTP organizados por categorías, "
         "mostrando el significado de cada uno en tarjetas.",
         ("Características", """- Listado completo de códigos de estado HTTP (1xx, 2xx, 3xx, 4xx y 5xx).
-- Agrupacion por categorías con tarjetas individuales para cada código.
+- Agrupación por categorías con tarjetas individuales para cada código.
 - Descripción breve del significado de cada respuesta.
 - Interfaz en español con diseño claro y responsive."""),
         ("Tecnologías", """- HTML5, CSS3 y JavaScript (ES6+), sin dependencias externas.
@@ -276,7 +276,7 @@ web-codi-wiki/
 web-codigos-http/
 ├── index.html
 ├── css/                   # estilos de las tarjetas
-├── js/                    # catalogo de códigos y renderizado
+├── js/                    # catálogo de códigos y renderizado
 └── icon/                  # favicon
 ```"""),
     ),
@@ -285,11 +285,11 @@ web-codigos-http/
         "unidades agrupadas en 14 categorías, con resultados en tiempo real.",
         ("Características", """- 14 categorías disponibles: consumo de combustible, energía, frecuencia, longitud, masa, presión, tamaño de datos, tasa de transmisión de datos, temperatura, tiempo, velocidad, volumen, ángulo plano y área.
 - Menú lateral para elegir la categoría y dos listas desplegables para la unidad de origen y la de destino.
-- Conversion automática mientras se escribe el valor, sin recargar la página.
+- Conversión automática mientras se escribe el valor, sin recargar la página.
 - Resultado formateado con dos decimales y separador de miles.
 - Datos de conversión declarativos: cada unidad define su factor sobre la unidad base de la categoría."""),
         ("Tecnologías", """- HTML5, CSS3 y JavaScript (ES6+), sin dependencias externas.
-- Tipografia Montserrat (Google Fonts)."""),
+- Tipografía Montserrat (Google Fonts)."""),
         ("Uso", """1. Clona el repositorio.
 2. Abre `index.html` en el navegador o usa un servidor estático local (por ejemplo, `python -m http.server`).
 
@@ -307,7 +307,7 @@ web-conversor-universal/
         "publica y calcula la conversión entre dos divisas.",
         ("Características", """- Selección de la divisa de origen y de la divisa de destino mediante listas desplegables.
 - Tasas de cambio actualizadas desde la API pública open.er-api.com (`/v6/latest`).
-- Conversion calculada al pulsar el botón correspondiente.
+- Conversión calculada al pulsar el botón correspondiente.
 - Resultado mostrado con el importe convertido.
 - Interfaz en español con diseño responsive."""),
         ("Tecnologías", """- HTML5, CSS3 y JavaScript (ES6+).
@@ -328,7 +328,7 @@ web-convertidor-moneda/
         ("Características", """- Campo de texto para introducir la URL que se quiere codificar.
 - Generación del QR llamando a la API de QRcode Monkey (`api.qrcode-monkey.com`) con el tamaño por defecto.
 - Inserción de la imagen del código generado en la propia página.
-- Validación de entrada con mensaje de error si el campo esta vacío."""),
+- Validación de entrada con mensaje de error si el campo está vacío."""),
         ("Tecnologías", """- HTML5, CSS3 y JavaScript (ES6+).
 - API externa: QRcode Monkey para generar los códigos QR."""),
         ("Uso", """1. Clona el repositorio.
@@ -495,12 +495,12 @@ web-paises-visitados/
 web-porcentaje-anual/
 ├── index.html
 ├── css/                   # estilos del indicador
-├── js/                    # calculo del progreso
+├── js/                    # cálculo del progreso
 └── icon/                  # favicon
 ```"""),
     ),
     "publico/web-redimensiona-imagen": (
-        "Herramienta para redimensionar imagenes en el navegador: se carga una imagen local, se "
+        "Herramienta para redimensionar imágenes en el navegador: se carga una imagen local, se "
         "ajusta su tamaño y se descarga el resultado.",
         ("Características", """- Carga de una imagen local mediante FileReader.
 - Redimension de la imagen en un lienzo (canvas) con las nuevas dimensiones.
@@ -786,7 +786,7 @@ alpha-inventory-flask/
 ├── templates/
 │   ├── sitio/             # vistas públicas y de consulta
 │   └── admin/             # vistas de gestión administrativa
-├── static/                # css, javascript e imagenes
+├── static/                # css, javascript e imágenes
 ├── manual-de-uso.pdf      # manual del usuario
 └── alpha-inventory.pdf    # documentación del sistema
 ```"""),
@@ -857,7 +857,7 @@ alpha-inventory-django/
         ("Características", """- Curso 'Desarrollando apps' completado al 100 %, con tres unidades.
 - Curso 'Introduccion a la Industria 4.0' completado al 100 %.
 - Evidencias de cada unidad: foros, prácticas, guías obligatorias, evaluaciones y proyecto final.
-- Materiales en diversos formatos (imagenes de foros, documentos, guías de texto y PDF)."""),
+- Materiales en diversos formatos (imágenes de foros, documentos, guías de texto y PDF)."""),
         ("Contenido", """```
 cursos-infotep-virtual/
 ├── desarrollando_app_100_c/          # curso Desarrollando apps (100 %)
