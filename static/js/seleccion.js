@@ -149,8 +149,20 @@ if (botonAbrirSeleccion && contenedorTarjetas) {
 
     botonEliminaSeleccion.addEventListener("click", () => {
         if (seleccion.size === 0) return;
+        const inputConfirmar = document.getElementById("confirmar-elimina-seleccion");
+        const botonConfirmar = document.getElementById("boton-confirmar-elimina-seleccion");
+        if (inputConfirmar) inputConfirmar.value = "";
+        if (botonConfirmar) botonConfirmar.disabled = true;
         poblarModalSeleccion(modalEliminaSeleccion, listaEliminaSeleccion, formEliminaSeleccion);
     });
+
+    const inputConfirmarSeleccion = document.getElementById("confirmar-elimina-seleccion");
+    const botonConfirmarSeleccion = document.getElementById("boton-confirmar-elimina-seleccion");
+    if (inputConfirmarSeleccion && botonConfirmarSeleccion) {
+        inputConfirmarSeleccion.addEventListener("input", () => {
+            botonConfirmarSeleccion.disabled = inputConfirmarSeleccion.value.trim().toUpperCase() !== "ELIMINAR";
+        });
+    }
 
     [cerrarClonaSeleccion, botonCerrarClonaSeleccion].forEach(elemento => {
         elemento.addEventListener("click", () => {

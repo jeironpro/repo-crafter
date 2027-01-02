@@ -1,11 +1,12 @@
 import base64
+import json
 import re
 import time
 from urllib.parse import quote
 
 import requests
 
-from config import GITHUB_USER, GITHUB_TOKEN
+from config import GITHUB_USER, GITHUB_TOKEN, DIR_DATOS
 
 API_GITHUB = "https://api.github.com/user/repos"
 GITIGNORE_REPO = "https://api.github.com/repos/github/gitignore/contents"
@@ -33,6 +34,11 @@ NOMBRE_TEMPLATE_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 CACHE_TTL_SEGUNDOS = 300
 _cache = {}
 
+# Respaldo en disco de la lista de repositorios para modo sin conexión
+ARCHIVO_RESPALDO = "cache_repos.json"
+_respaldo_usado = False
+_respaldo_fecha = None
+
 
 class LimiteAPIError(RuntimeError):
     """La API de GitHub agotó su límite de peticiones para este usuario."""
@@ -40,6 +46,51 @@ class LimiteAPIError(RuntimeError):
 
 def limpiar_cache():
     _cache.clear()
+
+
+def _ruta_respaldo():
+    return DIR_DATOS / ARCHIVO_RESPALDO
+
+
+def borrar_cache_persistente():
+    """Borra el respaldo en disco (útil en pruebas)."""
+    global _respaldo_usado, _respaldo_fecha
+    _respaldo_usado = False
+    _respaldo_fecha = None
+    try:
+        _ruta_respaldo().unlink()
+    except OSError:
+        pass
+
+
+def _guardar_respaldo(repos):
+    ruta = _ruta_respaldo()
+    try:
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        temporal = ruta.with_suffix(".tmp")
+        temporal.write_text(
+            json.dumps({"fecha": time.time(), "repos": repos}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        temporal.replace(ruta)
+    except OSError:
+        pass
+
+
+def _leer_respaldo():
+    try:
+        datos = json.loads(_ruta_respaldo().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, None
+    repos = datos.get("repos") if isinstance(datos, dict) else None
+    if not isinstance(repos, list):
+        return None, None
+    return repos, datos.get("fecha")
+
+
+def estado_respaldo():
+    """Devuelve (usando_respaldo, fecha) de la última lectura de repositorios."""
+    return _respaldo_usado, _respaldo_fecha
 
 
 def invalidar_repo(nombre):
@@ -178,34 +229,55 @@ def url_repo(nombre):
 
 
 def obtener_repos():
-    """Devuelve todos los repositorios del usuario recorriendo la paginación."""
+    """Devuelve todos los repositorios del usuario recorriendo la paginación.
+
+    Si no hay conexión con GitHub y existe un respaldo en disco, devuelve el
+    respaldo y marca el estado para avisar en la interfaz.
+    """
+    global _respaldo_usado, _respaldo_fecha
     en_cache = _desde_cache("repos")
     if en_cache is not None:
         return en_cache
 
     repos = []
     pagina = 1
+    try:
+        while pagina <= MAX_PAGINAS:
+            respuesta = _solicitar(
+                "get",
+                API_GITHUB,
+                headers=CABECERAS,
+                params={"per_page": 100, "page": pagina},
+            )
 
-    while pagina <= MAX_PAGINAS:
-        respuesta = _solicitar(
-            "get",
-            API_GITHUB,
-            headers=CABECERAS,
-            params={"per_page": 100, "page": pagina},
-        )
+            if respuesta.status_code != 200:
+                raise RuntimeError(f"Error {respuesta.status_code}: {_mensaje_error(respuesta)}")
 
-        if respuesta.status_code != 200:
-            raise RuntimeError(f"Error {respuesta.status_code}: {_mensaje_error(respuesta)}")
+            datos = respuesta.json()
+            if not datos:
+                break
 
-        datos = respuesta.json()
-        if not datos:
-            break
+            repos.extend(datos)
+            pagina += 1
+    except RuntimeError:
+        repos_respaldo, fecha = _leer_respaldo()
+        if repos_respaldo is not None:
+            _respaldo_usado = True
+            _respaldo_fecha = fecha
+            _a_cache("repos", repos_respaldo)
+            return repos_respaldo
+        raise
 
-        repos.extend(datos)
-        pagina += 1
-
+    _respaldo_usado = False
+    _respaldo_fecha = time.time()
+    _guardar_respaldo(repos)
     _a_cache("repos", repos)
     return repos
+
+
+def comprobar_token():
+    """Consulta /user para validar el token y devuelve la respuesta HTTP."""
+    return _solicitar("get", "https://api.github.com/user", headers=CABECERAS)
 
 
 def obtener_templates_gitignore():

@@ -31,11 +31,12 @@ def _puerto_libre():
         return sock.getsockname()[1]
 
 
-@pytest.fixture(scope="module")
-def servidor_fake(tmp_path_factory):
+@pytest.fixture
+def servidor_fake(tmp_path):
     puerto = _puerto_libre()
     url = f"http://127.0.0.1:{puerto}"
-    carpeta_logs = tmp_path_factory.mktemp("ui_smoke")
+    carpeta_logs = tmp_path / "ui_smoke"
+    carpeta_logs.mkdir()
     ruta_log = carpeta_logs / "servidor.log"
 
     entorno = os.environ.copy()
@@ -46,6 +47,8 @@ def servidor_fake(tmp_path_factory):
             "GITHUB_TOKEN": "token-demo",
             "APP_PASSWORD": PASSWORD_LOCAL,
             "SECRET_KEY": "clave-sesion-demo",
+            "REPO_CRAFTER_DATOS": str(tmp_path / "datos"),
+            "REPO_CRAFTER_REPOS": str(tmp_path / "repos"),
         }
     )
 
@@ -223,6 +226,45 @@ def test_smoke_ui_tema_claro(servidor_fake, navegador):
         pagina.fill("#buscador", "")
         assert tarjetas_visibles(pagina) == 25
 
+        # Filtro por lenguaje
+        pagina.select_option("#filtro-lenguaje", "Python")
+        pagina.wait_for_function(
+            "() => document.querySelectorAll('.tarjeta-repo:not(.oculta)').length === 7"
+        )
+        assert "1–7 de 7" in pagina.locator(".paginacion__info").text_content()
+        pagina.select_option("#filtro-lenguaje", "")
+        pagina.wait_for_function(
+            "() => document.querySelectorAll('.tarjeta-repo:not(.oculta)').length === 32"
+        )
+
+        # Orden por nombre y por actualizado
+        pagina.select_option("#orden-repos", "nombre-az")
+        primer_nombre = pagina.evaluate(
+            "() => document.querySelector('.contenedor-repos .tarjeta-repo .enlace-repo').textContent.trim()"
+        )
+        assert primer_nombre == "api-facturacion", primer_nombre
+        pagina.select_option("#orden-repos", "nombre-za")
+        primer_nombre = pagina.evaluate(
+            "() => document.querySelector('.contenedor-repos .tarjeta-repo .enlace-repo').textContent.trim()"
+        )
+        assert primer_nombre == "web-comunidad", primer_nombre
+        pagina.select_option("#orden-repos", "actualizado")
+        primer_nombre = pagina.evaluate(
+            "() => document.querySelector('.contenedor-repos .tarjeta-repo .enlace-repo').textContent.trim()"
+        )
+        assert primer_nombre == "gestor-de-tareas", primer_nombre
+        pagina.select_option("#orden-repos", "")
+        primer_nombre = pagina.evaluate(
+            "() => document.querySelector('.contenedor-repos .tarjeta-repo .enlace-repo').textContent.trim()"
+        )
+        assert primer_nombre == "gestor-de-tareas", primer_nombre
+
+        # Comprobación del token
+        pagina.click("#boton-comprobar-token")
+        pagina.wait_for_function(
+            "() => document.getElementById('estado-token').textContent.includes('Token válido')"
+        )
+
         # Barra lateral colapsable
         pagina.click("#boton-colapsar")
         pagina.wait_for_function(
@@ -247,15 +289,24 @@ def test_smoke_ui_tema_claro(servidor_fake, navegador):
         pagina.keyboard.press("Escape")
         pagina.wait_for_selector("#paleta", state="hidden")
 
-        # Modal de crear repositorio
+        # Modal de crear repositorio: foco atrapado, Esc y devolución del foco
         pagina.click("#abrir-modal-crea-repo")
         pagina.wait_for_selector("#modal-crea-repo", state="visible")
         pagina.wait_for_function(
             "() => parseFloat(getComputedStyle(document.querySelector('#modal-crea-repo .modal')).opacity) === 1"
         )
         comprobar_auditoria(pagina, "modal crear")
-        pagina.click("#cerrar-modal-crea-repo")
+        assert pagina.evaluate(
+            "() => document.getElementById('modal-crea-repo').contains(document.activeElement)"
+        ), "El foco no entró en el modal"
+        for _ in range(20):
+            pagina.keyboard.press("Tab")
+            assert pagina.evaluate(
+                "() => document.getElementById('modal-crea-repo').contains(document.activeElement)"
+            ), "El foco se escapó del modal"
+        pagina.keyboard.press("Escape")
         pagina.wait_for_selector("#modal-crea-repo", state="hidden")
+        assert pagina.evaluate("() => document.activeElement.id") == "abrir-modal-crea-repo"
 
         # Modo selección
         pagina.click("#abrir-seleccion")
@@ -304,5 +355,73 @@ def test_smoke_ui_tema_claro(servidor_fake, navegador):
             continue
         assert metodo == "POST" and ruta == "/login", f"Petición local no permitida: {metodo} {ruta}"
 
+    assert "Traceback" not in registro, "El servidor falso registró un error"
+    assert "bloqueada por servidor_fake" not in registro, "Se intentó una petición externa"
+
+
+def test_smoke_flujos_escritura(servidor_fake, navegador):
+    """Flujos de escritura contra el servidor falso (renombrar, topics, visibilidad, borrar)."""
+    base = servidor_fake["url"]
+    with sesion_ui(navegador, base, 1440, 900) as (pagina, externas):
+        # Renombrar repositorio
+        pagina.click('.tarjeta-repo[data-nombre="cli-atajos"] .boton-cambiar-nombre-repo')
+        pagina.wait_for_selector("#modal-cambiar-nombre-repo", state="visible")
+        pagina.fill("#nuevo-nombre", "cli-atajos-v2")
+        with pagina.expect_navigation():
+            pagina.click("#form-cambiar-nombre-repo button[type=submit]")
+        pagina.wait_for_selector(".tarjeta-repo[data-nombre=\"cli-atajos-v2\"]")
+        assert "Repositorio renombrado correctamente" in pagina.locator(".contenedor-mensaje").inner_text()
+
+        # Editar topics
+        pagina.click('.tarjeta-repo[data-nombre="cli-atajos-v2"] .boton-topics')
+        pagina.wait_for_selector("#modal-topics-repo", state="visible")
+        pagina.fill("#entrada-topic", "nuevo-tema")
+        pagina.keyboard.press("Enter")
+        with pagina.expect_navigation():
+            pagina.click("#form-topics-repo button[type=submit]")
+        assert "Topics de 'cli-atajos-v2' actualizados correctamente" in pagina.locator(".contenedor-mensaje").inner_text()
+        assert "nuevo-tema" in pagina.locator('.tarjeta-repo[data-nombre="cli-atajos-v2"]').inner_text()
+
+        # Cambiar visibilidad con confirmación
+        pagina.click('.tarjeta-repo[data-nombre="portfolio-web"] .visibilidad .deslizante')
+        pagina.wait_for_selector(".confirmacion-modal", state="visible")
+        with pagina.expect_navigation():
+            pagina.get_by_role("button", name="Hacer privado").click()
+        assert "Cambiado el repo 'portfolio-web' de publico a privado." in pagina.locator(".contenedor-mensaje").inner_text()
+        assert pagina.locator('.tarjeta-repo[data-nombre="portfolio-web"]').get_attribute("data-visibilidad") == "privado"
+
+        # Eliminar con nombre exacto
+        pagina.click('.tarjeta-repo[data-nombre="cli-atajos-v2"] .boton-eliminar')
+        pagina.wait_for_selector("#modal-elimina-repo", state="visible")
+        assert pagina.locator("#boton-confirmar-elimina-repo").is_disabled()
+        pagina.fill("#confirmar-elimina-nombre", "cli-atajos")
+        assert pagina.locator("#boton-confirmar-elimina-repo").is_disabled()
+        pagina.fill("#confirmar-elimina-nombre", "cli-atajos-v2")
+        assert pagina.locator("#boton-confirmar-elimina-repo").is_enabled()
+        with pagina.expect_navigation():
+            pagina.click("#boton-confirmar-elimina-repo")
+        assert "Repositorio 'cli-atajos-v2' eliminado correctamente" in pagina.locator(".contenedor-mensaje").inner_text()
+        assert pagina.locator('.tarjeta-repo[data-nombre="cli-atajos-v2"]').count() == 0
+
+        # Eliminar selección con confirmación ELIMINAR
+        pagina.click("#abrir-seleccion")
+        pagina.wait_for_selector("#barra-seleccion", state="visible")
+        pagina.click('.tarjeta-repo[data-nombre="datos-abiertos"] .seleccion-checkbox')
+        pagina.click("#boton-elimina-seleccion")
+        pagina.wait_for_selector("#modal-elimina-seleccion", state="visible")
+        assert pagina.locator("#boton-confirmar-elimina-seleccion").is_disabled()
+        pagina.fill("#confirmar-elimina-seleccion", "ELIMINAR")
+        assert pagina.locator("#boton-confirmar-elimina-seleccion").is_enabled()
+        with pagina.expect_navigation():
+            pagina.click("#boton-confirmar-elimina-seleccion")
+        assert "1 repositorio(s) eliminados correctamente" in pagina.locator(".contenedor-mensaje").inner_text()
+        assert pagina.locator('.tarjeta-repo[data-nombre="datos-abiertos"]').count() == 0
+
+        assert externas == [], f"Peticiones externas en flujos de escritura: {externas}"
+
+    time.sleep(0.2)
+    registro = servidor_fake["log"].read_text(encoding="utf-8")
+    llamadas_falsas = re.findall(r"^\[github-falso\] (\w+)", registro, re.M)
+    assert {"PATCH", "PUT", "DELETE"} <= set(llamadas_falsas), llamadas_falsas
     assert "Traceback" not in registro, "El servidor falso registró un error"
     assert "bloqueada por servidor_fake" not in registro, "Se intentó una petición externa"

@@ -1,6 +1,8 @@
 import re
 import shutil
 import subprocess
+from datetime import datetime
+from pathlib import Path
 
 from config import GITHUB_USER, GITHUB_EMAIL, CARPETA_REPOS, YEAR, README_TEMPLATE, LICENSE_TEMPLATE
 from github_api import descargar_template, crear_repo_remoto, obtener_repos
@@ -280,3 +282,52 @@ def crear_tag(carpeta_repo, version, mensaje):
 
     push_tag = _git(carpeta_repo, "push", "origin", version, check=False, capturar=True)
     return push_tag.returncode == 0
+
+
+def estado_local_repo(carpeta_repo):
+    """Devuelve el estado de la copia local o None si no existe."""
+    carpeta_repo = Path(carpeta_repo)
+    if not (carpeta_repo / ".git").exists():
+        return None
+
+    estado = {"rama": "", "cambios": 0, "adelante": 0, "detras": 0}
+    try:
+        rama = _git(carpeta_repo, "rev-parse", "--abbrev-ref", "HEAD", check=False, capturar=True)
+        if rama.returncode == 0:
+            estado["rama"] = (rama.stdout or "").strip()
+
+        cambios = _git(carpeta_repo, "status", "--porcelain", check=False, capturar=True)
+        if cambios.returncode == 0:
+            estado["cambios"] = len([linea for linea in (cambios.stdout or "").splitlines() if linea.strip()])
+
+        cuenta = _git(
+            carpeta_repo, "rev-list", "--left-right", "--count", "HEAD...@{upstream}",
+            check=False, capturar=True,
+        )
+        if cuenta.returncode == 0:
+            partes = (cuenta.stdout or "").split()
+            if len(partes) == 2:
+                estado["adelante"] = int(partes[0])
+                estado["detras"] = int(partes[1])
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return estado
+
+
+def crear_respaldo(carpeta_repo, nombre):
+    """Crea un git bundle del repositorio local. Devuelve la ruta o None si falla."""
+    carpeta_repo = Path(carpeta_repo)
+    if not (carpeta_repo / ".git").exists():
+        return None
+
+    carpeta_respaldos = carpeta_repo.parent.parent / ".respaldos"
+    try:
+        carpeta_respaldos.mkdir(parents=True, exist_ok=True)
+        sello = datetime.now().strftime("%Y%m%d-%H%M%S")
+        destino = carpeta_respaldos / f"{nombre}-{sello}.bundle"
+        resultado = _git(carpeta_repo, "bundle", "create", str(destino), "--all", check=False, capturar=True)
+        if resultado.returncode == 0 and destino.exists() and destino.stat().st_size > 0:
+            return destino
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return None

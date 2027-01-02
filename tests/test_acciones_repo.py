@@ -109,7 +109,10 @@ def test_elimina_repos_seleccion(cliente, respuesta_fake, flashes):
     with patch("github_api.requests.delete", return_value=respuesta_fake(status_code=204)) as delete_mock:
         respuesta = cliente.post(
             "/elimina_repos",
-            data={"seleccionados": ["publico/repo-uno", "privado/repo-dos"]},
+            data={
+                "seleccionados": ["publico/repo-uno", "privado/repo-dos"],
+                "confirmar-eliminar": "ELIMINAR",
+            },
         )
 
     assert respuesta.status_code == 302
@@ -127,6 +130,17 @@ def test_elimina_repos_ignora_valores_invalidos(cliente, respuesta_fake, flashes
     assert respuesta.status_code == 302
     delete_mock.assert_not_called()
     assert flashes()[-1] == ("error", "Debes seleccionar al menos un repositorio")
+
+
+def test_elimina_repos_exige_confirmacion(cliente, respuesta_fake, flashes):
+    with patch("github_api.requests.delete", return_value=respuesta_fake(status_code=204)) as delete_mock:
+        cliente.post(
+            "/elimina_repos",
+            data={"seleccionados": ["publico/repo-uno"]},
+        )
+    delete_mock.assert_not_called()
+    assert flashes()[-1][0] == "error"
+    assert "ELIMINAR" in flashes()[-1][1]
 
 
 def test_elimina_repos_sin_seleccion(cliente, flashes):

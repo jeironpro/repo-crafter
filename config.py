@@ -36,7 +36,9 @@ def validar_configuracion():
         )
 
 HOME = Path.home()
-CARPETA_REPOS = HOME / "Repositorios"
+CARPETA_REPOS = Path(os.getenv("REPO_CRAFTER_REPOS", str(HOME / "Repositorios")))
+# Carpeta para datos persistentes (tareas, caché de GitHub, respaldos)
+DIR_DATOS = Path(os.getenv("REPO_CRAFTER_DATOS", str(HOME / ".repo-crafter")))
 
 # Año actual para la licencia
 YEAR = datetime.now().year

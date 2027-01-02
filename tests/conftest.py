@@ -1,21 +1,31 @@
 import os
+import tempfile
+from pathlib import Path
 
 os.environ.setdefault("GITHUB_USER", "usuario-test")
 os.environ.setdefault("GITHUB_EMAIL", "correo@test.com")
 os.environ.setdefault("GITHUB_TOKEN", "token-test")
 os.environ.setdefault("APP_PASSWORD", "clave-test")
+os.environ.setdefault("REPO_CRAFTER_DATOS", tempfile.mkdtemp(prefix="rc-datos-"))
+os.environ.setdefault("REPO_CRAFTER_REPOS", tempfile.mkdtemp(prefix="rc-repos-"))
 
 import pytest
 
 import github_api
+import tareas
 from app import app as app_flask
+from config import CARPETA_REPOS, DIR_DATOS
 
 
 @pytest.fixture(autouse=True)
 def limpiar_cache_api():
     github_api.limpiar_cache()
+    github_api.borrar_cache_persistente()
+    tareas.limpiar_todo()
     yield
     github_api.limpiar_cache()
+    github_api.borrar_cache_persistente()
+    tareas.limpiar_todo()
 
 
 class RespuestaFake:

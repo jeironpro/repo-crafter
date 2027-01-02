@@ -87,6 +87,13 @@
             </div>
 
             <div class="sidebar__foot">
+                <div class="sidebar__token">
+                    <button type="button" class="btn btn--ghost btn--sm" id="boton-comprobar-token">
+                        <span class="material-symbols-outlined" aria-hidden="true">key</span>
+                        <span class="sidebar__token-texto">Comprobar token</span>
+                    </button>
+                    <span class="estado-token" id="estado-token" role="status" aria-live="polite"></span>
+                </div>
                 <span class="sidebar__hash">crear · clonar · commitear · enviar</span>
                 <form action="/logout" method="post" class="form-logout">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -118,6 +125,18 @@
                             <option value="{{ topic }}">{{ topic }} ({{count}})</option>
                         {% endfor %}
                     </select>
+                    <select name="filtro-lenguaje" id="filtro-lenguaje" aria-label="Filtrar por lenguaje">
+                        <option value="">Todos los lenguajes</option>
+                        {% for lenguaje, count in lenguajes.items() %}
+                            <option value="{{ lenguaje }}">{{ lenguaje }} ({{count}})</option>
+                        {% endfor %}
+                    </select>
+                    <select name="orden-repos" id="orden-repos" aria-label="Ordenar repositorios">
+                        <option value="">Orden original</option>
+                        <option value="actualizado">Más actualizados</option>
+                        <option value="nombre-az">Nombre (A–Z)</option>
+                        <option value="nombre-za">Nombre (Z–A)</option>
+                    </select>
                     <button type="button" class="btn btn--soft paleta-disparador" id="abrir-paleta" aria-haspopup="dialog">
                         <span class="material-symbols-outlined" aria-hidden="true">search</span>
                         Buscar o ejecutar
@@ -138,6 +157,13 @@
                 </div>
                 {% endif %}
                 {% endwith %}
+
+                {% if sin_conexion %}
+                <div class="aviso-sin-conexion" role="status">
+                    <span class="material-symbols-outlined" aria-hidden="true">cloud_off</span>
+                    <span>Sin conexión con GitHub. Mostrando datos guardados{% if actualizado_texto %} del {{ actualizado_texto }}{% endif %}. Las acciones locales siguen disponibles.</span>
+                </div>
+                {% endif %}
 
                 <div class="estadisticas-globales">
                     <div class="contenedor-estadisticas privados">
@@ -201,6 +227,10 @@
                     <div class="contenedor-repos">
                         {% for repo in repos %}
                             <div class="tarjeta-repo"
+                                data-nombre="{{ repo.name }}"
+                                data-indice="{{ loop.index0 }}"
+                                data-lenguaje="{{ repo.language or '' }}"
+                                data-actualizado="{{ repo.pushed_at or repo.updated_at or '' }}"
                                 data-topics="{{ repo.topics | join(',') }}"
                                 data-visibilidad="{{ 'privado' if repo.private else 'publico' }}"
                                 data-pagina="{% if repo.private %}no-disponible{% elif repo.has_pages %}creada{% else %}sin-creacion{% endif %}">
@@ -261,6 +291,19 @@
                                                         <span class="sr-only">Crear o eliminar página</span>
                                                     </label>
                                                 </form>
+                                                {% endif %}
+                                            </div>
+                                            <div class="meta-grupo">
+                                                {% if repo.estado_local %}
+                                                <span class="chip chip--local" title="Estado de la copia local">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">call_split</span>
+                                                    {{ repo.estado_local.rama or 'sin rama' }}{% if repo.estado_local.adelante %} ↑{{ repo.estado_local.adelante }}{% endif %}{% if repo.estado_local.detras %} ↓{{ repo.estado_local.detras }}{% endif %}{% if repo.estado_local.cambios %} · {{ repo.estado_local.cambios }} cambio{{ 's' if repo.estado_local.cambios != 1 else '' }}{% endif %}
+                                                </span>
+                                                {% else %}
+                                                <span class="chip chip--neutro" title="No hay copia local en tu equipo">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">cloud_off</span>
+                                                    Sin copia local
+                                                </span>
                                                 {% endif %}
                                             </div>
                                         </div>
@@ -526,8 +569,13 @@
                         <div class="cuerpo-modal">
                             <form action="" method="post" id="form-elimina-repo">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="control">
+                                    <label for="confirmar-elimina-nombre">Escribe el nombre del repositorio para confirmar</label>
+                                    <input type="text" name="confirmar-nombre" id="confirmar-elimina-nombre" autocomplete="off" spellcheck="false">
+                                </div>
+                                <p class="texto-peligro">Se creará un respaldo local (git bundle) si existe copia en tu equipo. El borrado remoto no se puede deshacer.</p>
                                 <button type="button" class="btn btn--ghost" id="boton-cerrar-modal-elimina-repo">No</button>
-                                <button type="submit" class="btn btn--rose">Sí, eliminar</button>
+                                <button type="submit" class="btn btn--rose" id="boton-confirmar-elimina-repo" disabled>Sí, eliminar</button>
                             </form>
                         </div>
                     </div>
@@ -615,8 +663,13 @@
                             <ul id="lista-elimina-seleccion" class="lista-seleccion"></ul>
                             <form action="/elimina_repos" method="post" id="form-elimina-seleccion">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="control">
+                                    <label for="confirmar-elimina-seleccion">Escribe ELIMINAR para confirmar</label>
+                                    <input type="text" name="confirmar-eliminar" id="confirmar-elimina-seleccion" autocomplete="off" spellcheck="false">
+                                </div>
+                                <p class="texto-peligro">Se creará un respaldo local (git bundle) de cada copia existente en tu equipo. El borrado remoto no se puede deshacer.</p>
                                 <button type="button" class="btn btn--ghost" id="boton-cerrar-modal-elimina-seleccion">No</button>
-                                <button type="submit" class="btn btn--rose">Sí, eliminar</button>
+                                <button type="submit" class="btn btn--rose" id="boton-confirmar-elimina-seleccion" disabled>Sí, eliminar</button>
                             </form>
                         </div>
                     </div>
@@ -665,5 +718,6 @@
     <script src="{{ url_for('static', filename='js/interfaz.js') }}"></script>
     <script src="{{ url_for('static', filename='js/command-palette.js') }}"></script>
     <script src="{{ url_for('static', filename='js/tareas.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/token.js') }}"></script>
 </body>
 </html>
