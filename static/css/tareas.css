@@ -126,6 +126,19 @@
   font-weight: 500;
   overflow-wrap: anywhere;
 }
+.tarea__meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+}
+.tarea__fecha {
+  font-family: var(--font-ui-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}
 .tarea__estado {
   flex: 0 0 auto;
   font-family: var(--font-ui-mono);

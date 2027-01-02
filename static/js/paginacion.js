@@ -3,7 +3,7 @@ const contenedorRepos = document.querySelector(".contenedor-repos");
 
 if (contenedorRepos) {
     const reduceMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const tarjetas = Array.from(contenedorRepos.querySelectorAll(".tarjeta-repo"));
+    const tarjetasActuales = () => Array.from(contenedorRepos.querySelectorAll(".tarjeta-repo"));
     let paginaActual = 1;
 
     const nav = document.createElement("nav");
@@ -33,7 +33,7 @@ if (contenedorRepos) {
     contenedorRepos.insertAdjacentElement("afterend", nav);
 
     function tarjetasVisibles() {
-        return tarjetas.filter(tarjeta => !tarjeta.classList.contains("oculta"));
+        return tarjetasActuales().filter(tarjeta => !tarjeta.classList.contains("oculta"));
     }
 
     function ir(pagina, desplazar) {
@@ -96,7 +96,7 @@ if (contenedorRepos) {
         const inicio = (paginaActual - 1) * TAM_PAGINA;
         const fin = inicio + TAM_PAGINA;
 
-        tarjetas.forEach(tarjeta => { tarjeta.style.display = ""; });
+        tarjetasActuales().forEach(tarjeta => { tarjeta.style.display = ""; });
         visibles.forEach((tarjeta, indice) => {
             tarjeta.style.display = (indice >= inicio && indice < fin) ? "" : "none";
         });

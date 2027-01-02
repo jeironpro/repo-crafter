@@ -73,15 +73,53 @@ def test_cambia_nombre_rechaza_nombre_invalido(cliente):
 
 def test_elimina_repo_exito_y_error(cliente, respuesta_fake, flashes):
     with patch("github_api.requests.delete", return_value=respuesta_fake(status_code=204)):
-        respuesta = cliente.post("/elimina_repo/repo-uno")
+        respuesta = cliente.post("/elimina_repo/repo-uno", data={"confirmar-nombre": "repo-uno"})
     assert respuesta.status_code == 302
     assert flashes()[-1] == ("success", "Repositorio 'repo-uno' eliminado correctamente")
 
     error = respuesta_fake(datos={"message": "prohibido"}, status_code=403)
     with patch("github_api.requests.delete", return_value=error):
-        cliente.post("/elimina_repo/repo-uno")
+        cliente.post("/elimina_repo/repo-uno", data={"confirmar-nombre": "repo-uno"})
     assert flashes()[-1][0] == "error"
     assert "prohibido" in flashes()[-1][1]
+
+
+def test_elimina_repo_exige_nombre_exacto(cliente, respuesta_fake, flashes):
+    with patch("github_api.requests.delete", return_value=respuesta_fake(status_code=204)) as delete_mock:
+        cliente.post("/elimina_repo/repo-uno", data={"confirmar-nombre": "otro"})
+        cliente.post("/elimina_repo/repo-uno", data={})
+    delete_mock.assert_not_called()
+    assert flashes()[-1][0] == "error"
+    assert "repo-uno" in flashes()[-1][1]
+
+
+def test_elimina_repo_con_respaldo_local(cliente, tmp_path, monkeypatch, respuesta_fake, flashes):
+    carpeta = tmp_path / "publico" / "repo-uno"
+    carpeta.mkdir(parents=True)
+    monkeypatch.setattr("app.CARPETA_REPOS", tmp_path)
+    respaldo = tmp_path / ".respaldos" / "repo-uno.bundle"
+    respaldo.parent.mkdir()
+    respaldo.write_text("bundle")
+
+    with patch("git_ops.crear_respaldo", return_value=respaldo) as respaldo_mock, \
+         patch("github_api.requests.delete", return_value=respuesta_fake(status_code=204)):
+        cliente.post("/elimina_repo/repo-uno", data={"confirmar-nombre": "repo-uno"})
+
+    respaldo_mock.assert_called_once_with(carpeta, "repo-uno")
+    assert flashes()[-1] == ("success", f"Respaldo local creado en {respaldo}")
+
+
+def test_elimina_repo_no_borra_si_falla_respaldo(cliente, tmp_path, monkeypatch, respuesta_fake, flashes):
+    (tmp_path / "publico" / "repo-uno").mkdir(parents=True)
+    monkeypatch.setattr("app.CARPETA_REPOS", tmp_path)
+
+    with patch("git_ops.crear_respaldo", return_value=None), \
+         patch("github_api.requests.delete", return_value=respuesta_fake(status_code=204)) as delete_mock:
+        cliente.post("/elimina_repo/repo-uno", data={"confirmar-nombre": "repo-uno"})
+
+    delete_mock.assert_not_called()
+    assert flashes()[-1][0] == "error"
+    assert "respaldo" in flashes()[-1][1].lower()
 
 
 def test_commit_repo_exige_archivos(cliente, flashes):
@@ -195,7 +233,7 @@ def test_elimina_repo_tolera_respuesta_no_json(cliente, flashes):
             raise ValueError("no es json")
 
     with patch("github_api.eliminar_repo", return_value=RespuestaSinJson()):
-        cliente.post("/elimina_repo/repo-uno")
+        cliente.post("/elimina_repo/repo-uno", data={"confirmar-nombre": "repo-uno"})
 
     assert flashes()[-1][0] == "error"
     assert "Error 502" in flashes()[-1][1]

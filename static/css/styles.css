@@ -235,6 +235,26 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   color: var(--ui-muted);
   white-space: nowrap;
 }
+.sidebar__token {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.55rem;
+}
+.sidebar__token .btn {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0.38rem 0.6rem;
+  font-size: 0.78rem;
+}
+.estado-token {
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+.estado-token--ok { color: var(--ui-accent); }
+.estado-token--error { color: var(--ui-rose); }
 .sidebar__hash {
   display: block;
   font-family: var(--font-ui-mono);
@@ -372,7 +392,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   border: 1px solid var(--ui-border);
 }
 
-#filtro-tema {
+#filtro-tema, #filtro-lenguaje, #orden-repos {
   max-width: 100%;
   padding: 0.4rem 1.9rem 0.4rem 0.7rem;
   font-family: var(--font-ui);
@@ -389,8 +409,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   cursor: pointer;
   transition: border-color 120ms ease;
 }
-#filtro-tema:hover { border-color: var(--ui-border-strong); }
-#filtro-tema option { background: var(--ui-surface-solid); color: var(--ui-ink); }
+#filtro-tema:hover, #filtro-lenguaje:hover, #orden-repos:hover { border-color: var(--ui-border-strong); }
+#filtro-tema option, #filtro-lenguaje option, #orden-repos option { background: var(--ui-surface-solid); color: var(--ui-ink); }
+#filtro-lenguaje, #orden-repos { max-width: 11rem; }
 .atajos-titulo { display: none; }
 
 main {
@@ -625,6 +646,7 @@ main {
 .chip--publico { background: var(--ui-cyan-soft); border-color: oklch(48% 0.14 245 / 0.28); color: var(--ui-cyan); }
 .chip--pagina { background: var(--ui-accent-soft); border-color: oklch(50% 0.15 150 / 0.28); color: var(--ui-accent); }
 .chip--neutro { background: transparent; border-color: var(--ui-border); color: var(--ui-muted); }
+.chip--local { background: var(--ui-accent-soft); border-color: oklch(50% 0.15 150 / 0.28); color: var(--ui-accent); }
 .enlace-pagina { color: inherit; }
 .enlace-pagina:hover { text-decoration: underline; text-underline-offset: 3px; }
 
@@ -821,6 +843,10 @@ footer {
     grid-column: 2; grid-row: 1; margin: 0; padding: 0; border: 0; align-self: center;
   }
   .sidebar__statement, .sidebar__hash { display: none; }
+  .sidebar__token { flex-direction: row; align-items: center; margin: 0; }
+  .sidebar__token .btn { width: auto; padding: 0.38rem 0.6rem; }
+  .sidebar__token .btn .material-symbols-outlined { font-size: 16px; }
+  .sidebar__token-texto, .estado-token { display: none; }
   .form-logout { margin: 0; }
   .form-logout .btn { width: auto; padding: 0.38rem 0.6rem; }
   .contenedor-acciones .acciones { flex-direction: row; flex-wrap: wrap; gap: 0.3rem; }
@@ -849,7 +875,7 @@ footer {
   .topbar { gap: 0.6rem; }
   .cabecera__tools { gap: 0.4rem; }
   .buscador { flex-basis: 100%; }
-  #filtro-tema { flex: 1 1 8rem; min-width: 0; }
+  #filtro-tema, #filtro-lenguaje, #orden-repos { flex: 1 1 8rem; min-width: 0; }
   .paleta-disparador { flex: 0 0 auto; }
   main { padding-bottom: 4.75rem; }
 }
@@ -878,4 +904,45 @@ footer {
     transition-duration: 0.01ms !important;
   }
   .js .tarjeta-repo { opacity: 1; transform: none; }
+}
+
+
+/* ── Aviso sin conexión y confirmación de borrado ─────────── */
+.aviso-sin-conexion {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid oklch(55% 0.14 75 / 0.45);
+  border-radius: 10px;
+  background: oklch(96% 0.035 85);
+  color: var(--ui-ink-2);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+.aviso-sin-conexion .material-symbols-outlined {
+  flex: 0 0 auto;
+  font-size: 18px;
+  color: var(--ui-ink-2);
+}
+.texto-peligro {
+  margin: 0 0 0.75rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--ui-ink-2);
+}
+.cuerpo-modal .control input[type="text"] {
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  font-family: var(--font-ui-mono);
+  font-size: 0.85rem;
+  color: var(--ui-ink);
+  background: var(--ui-surface-solid);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 8px;
+}
+.cuerpo-modal .control input[type="text"]:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
 }

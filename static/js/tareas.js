@@ -41,7 +41,20 @@ if (panelTareas && botonAbrirTareas) {
         estado.className = "tarea__estado";
         estado.textContent = ESTADOS[tarea.estado] || tarea.estado;
 
-        cabecera.append(titulo, estado);
+        const meta = document.createElement("span");
+        meta.className = "tarea__meta";
+        if (tarea.creada) {
+            const fecha = new Date(tarea.creada * 1000);
+            const hora = document.createElement("span");
+            hora.className = "tarea__fecha";
+            hora.textContent = fecha.toLocaleString("es-ES", {
+                day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+            });
+            meta.appendChild(hora);
+        }
+        meta.appendChild(estado);
+
+        cabecera.append(titulo, meta);
         item.appendChild(cabecera);
 
         const pasos = document.createElement("ul");

@@ -4,10 +4,13 @@ Las tareas se ejecutan en un ThreadPoolExecutor y su estado vive en memoria.
 Cada tarea tiene una lista de pasos con estado: pendiente, en_curso, ok o error.
 """
 import copy
+import json
 import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+
+from config import DIR_DATOS
 
 MAX_TAREAS = 50
 RETENCION_SEGUNDOS = 3600
@@ -16,6 +19,65 @@ MAX_WORKERS = 2
 _ejecutor = ThreadPoolExecutor(max_workers=MAX_WORKERS, thread_name_prefix="tarea")
 _lock = threading.Lock()
 _tareas = {}
+ARCHIVO_TAREAS = "tareas.json"
+
+
+def _ruta_tareas():
+    return DIR_DATOS / ARCHIVO_TAREAS
+
+
+def _cargar_disco():
+    try:
+        datos = json.loads(_ruta_tareas().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return datos if isinstance(datos, dict) else {}
+
+
+def _guardar_disco():
+    """Guarda una copia de las tareas. Se llama con _lock tomado."""
+    ruta = _ruta_tareas()
+    try:
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        temporal = ruta.with_suffix(".tmp")
+        temporal.write_text(json.dumps(_tareas, ensure_ascii=False), encoding="utf-8")
+        temporal.replace(ruta)
+    except OSError:
+        pass
+
+
+def _marcar_interrumpidas():
+    cambio = False
+    ahora = time.time()
+    for tarea in _tareas.values():
+        if tarea.get("estado") in {"pendiente", "en_curso"}:
+            tarea["estado"] = "error"
+            tarea["mensaje"] = "La aplicación se reinició antes de terminar la tarea"
+            tarea["actualizada"] = ahora
+            for paso in tarea.get("pasos", []):
+                if paso.get("estado") in {"pendiente", "en_curso"}:
+                    paso["estado"] = "error"
+            cambio = True
+    if cambio:
+        _guardar_disco()
+
+
+def recargar():
+    """Recarga las tareas desde disco y marca como error las interrumpidas."""
+    with _lock:
+        _tareas.clear()
+        _tareas.update(_cargar_disco())
+        _marcar_interrumpidas()
+
+
+def limpiar_todo():
+    """Borra las tareas en memoria y en disco (para pruebas)."""
+    with _lock:
+        _tareas.clear()
+        try:
+            _ruta_tareas().unlink()
+        except OSError:
+            pass
 
 
 class Progreso:
@@ -35,6 +97,7 @@ class Progreso:
                 if detalle:
                     paso["detalle"] = str(detalle)[:300]
             tarea["actualizada"] = time.time()
+            _guardar_disco()
 
     def agregar(self, textos):
         with _lock:
@@ -44,6 +107,7 @@ class Progreso:
             for texto in textos:
                 tarea["pasos"].append({"texto": texto, "estado": "pendiente", "detalle": ""})
             tarea["actualizada"] = time.time()
+            _guardar_disco()
 
 
 def _limpiar_antiguas():
@@ -96,6 +160,7 @@ def lanzar(tipo, titulo, pasos, funcion):
             "creada": time.time(),
             "actualizada": time.time(),
         }
+        _guardar_disco()
         _ejecutor.submit(_ejecutar, tarea_id, funcion)
     return tarea_id
 
@@ -108,6 +173,7 @@ def _cerrar(tarea_id, estado, mensaje):
         tarea["estado"] = estado
         tarea["mensaje"] = str(mensaje)[:500]
         tarea["actualizada"] = time.time()
+        _guardar_disco()
 
 
 def _ejecutar(tarea_id, funcion):
@@ -117,6 +183,7 @@ def _ejecutar(tarea_id, funcion):
             return
         tarea["estado"] = "en_curso"
         tarea["actualizada"] = time.time()
+        _guardar_disco()
 
     try:
         resultado = funcion(Progreso(tarea_id))
@@ -142,3 +209,9 @@ def listar():
     with _lock:
         ordenadas = sorted(_tareas.values(), key=lambda t: t["creada"], reverse=True)
         return [_resumen(t) for t in ordenadas]
+
+
+# Cargar tareas guardadas al iniciar
+recargar()
+
+# Compatibilidad con las pruebas: listar() y obtener() no dependen del disco

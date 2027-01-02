@@ -5,7 +5,7 @@ import re
 import shutil
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from flask import Flask, render_template, redirect, flash, request, abort, Response, session, url_for
@@ -36,7 +36,7 @@ app.config.update(
 RUTAS_PUBLICAS = {"login", "static"}
 
 # Rutas que responden JSON: si no hay sesión devuelven 401 en vez de redirigir
-RUTAS_API = ("/archivos/", "/archivo/", "/about_repo/", "/estado_repo/")
+RUTAS_API = ("/archivos/", "/archivo/", "/about_repo/", "/estado_repo/", "/estado_token")
 
 
 @app.before_request
@@ -118,7 +118,7 @@ def _mensaje_api(respuesta):
 
 @app.errorhandler(github_api.LimiteAPIError)
 def manejar_limite_api(error):
-    if request.path.startswith(("/archivos/", "/archivo/", "/about_repo/", "/estado_repo/", "/tareas/")):
+    if request.path.startswith(("/archivos/", "/archivo/", "/about_repo/", "/estado_repo/", "/estado_token", "/tareas/")):
         return {"error": str(error)}, 429
     flash(str(error), "error")
     return redirect("/")
@@ -160,6 +160,7 @@ def index():
     contador_repo_publicos = 0
     contador_paginas_creadas = 0
     topic_count = Counter()
+    lenguaje_count = Counter()
 
     try:
         repos = github_api.obtener_repos()
@@ -167,7 +168,13 @@ def index():
         return str(error), 503
 
     templates_gitignore = github_api.obtener_templates_gitignore()
+    sin_conexion, fecha_respaldo = github_api.estado_respaldo()
+    actualizado_texto = (
+        datetime.fromtimestamp(fecha_respaldo).strftime("%d/%m/%Y %H:%M")
+        if fecha_respaldo else ""
+    )
 
+    repos_vista = []
     for repo in repos:
         if repo["has_pages"]:
             contador_paginas_creadas += 1
@@ -177,18 +184,32 @@ def index():
             contador_repo_publicos += 1
 
         topic_count.update(repo.get("topics", []))
+        if repo.get("language"):
+            lenguaje_count[repo["language"]] += 1
+
+        copia = dict(repo)
+        nombre_repo = repo.get("name", "")
+        visibilidad_local = "privado" if repo.get("private") else "publico"
+        carpeta_local = CARPETA_REPOS / visibilidad_local / nombre_repo
+        copia["estado_local"] = (
+            git_ops.estado_local_repo(carpeta_local) if nombre_repo and carpeta_local.exists() else None
+        )
+        repos_vista.append(copia)
 
     total_repos = contador_repo_publicos + contador_repo_privados
 
     return render_template(
         "index.html",
-        repos=repos,
+        repos=repos_vista,
         repos_publicos=contador_repo_publicos,
         paginas_creadas=contador_paginas_creadas,
         repos_privados=contador_repo_privados,
         templates_gitignore=templates_gitignore,
         total_repos=total_repos,
         topic_count=topic_count,
+        lenguajes=lenguaje_count,
+        sin_conexion=sin_conexion,
+        actualizado_texto=actualizado_texto,
         year=YEAR
     )
 
@@ -622,9 +643,36 @@ def crea_elimina_pagina(nombre):
     return redirect("/")
 
 
+def _carpeta_local_existente(nombre):
+    for visibilidad in ("publico", "privado"):
+        carpeta = CARPETA_REPOS / visibilidad / nombre
+        if carpeta.exists():
+            return carpeta
+    return None
+
+
+def _respaldar_repo_local(nombre):
+    """Crea un respaldo local si existe copia. Devuelve (ok, ruta)."""
+    carpeta = _carpeta_local_existente(nombre)
+    if carpeta is None:
+        return True, None
+    ruta = git_ops.crear_respaldo(carpeta, nombre)
+    return (ruta is not None), ruta
+
+
 @app.route('/elimina_repo/<nombre>', methods=["POST"])
 def elimina_repo(nombre):
     validar_nombre(nombre)
+
+    confirmacion = (request.form.get("confirmar-nombre") or "").strip()
+    if confirmacion != nombre:
+        flash(f"Para eliminar '{nombre}' escribe su nombre exacto en la confirmación", "error")
+        return redirect("/")
+
+    respaldo_ok, ruta_respaldo = _respaldar_repo_local(nombre)
+    if not respaldo_ok:
+        flash(f"No se pudo crear el respaldo local de '{nombre}'; el repositorio no se eliminó", "error")
+        return redirect("/")
 
     respuesta = github_api.eliminar_repo(nombre)
 
@@ -634,6 +682,8 @@ def elimina_repo(nombre):
 
     github_api.limpiar_cache()
     flash(f"Repositorio '{nombre}' eliminado correctamente", "success")
+    if ruta_respaldo:
+        flash(f"Respaldo local creado en {ruta_respaldo}", "success")
     return redirect("/")
 
 
@@ -645,10 +695,21 @@ def elimina_repos():
         flash("Debes seleccionar al menos un repositorio", "error")
         return redirect("/")
 
+    if (request.form.get("confirmar-eliminar") or "").strip().upper() != "ELIMINAR":
+        flash("Escribe ELIMINAR para confirmar la eliminación de los repositorios seleccionados", "error")
+        return redirect("/")
+
     eliminados = 0
     fallidos = 0
+    respaldos = 0
 
     for _, nombre in pares:
+        respaldo_ok, ruta_respaldo = _respaldar_repo_local(nombre)
+        if not respaldo_ok:
+            fallidos += 1
+            continue
+        if ruta_respaldo:
+            respaldos += 1
         if github_api.eliminar_repo(nombre).status_code == 204:
             eliminados += 1
         else:
@@ -656,6 +717,9 @@ def elimina_repos():
 
     if eliminados:
         github_api.limpiar_cache()
+
+    if respaldos:
+        flash(f"Se crearon {respaldos} respaldo(s) local(es) antes de eliminar", "success")
 
     if eliminados and fallidos:
         flash(f"{eliminados} repositorio(s) eliminados y {fallidos} con errores", "error")
@@ -688,6 +752,44 @@ def crea_tag(visibilidad, nombre):
         flash("Error al crear o enviar el tag", "error")
 
     return redirect("/")
+
+
+@app.route("/estado_token", methods=["GET"])
+def estado_token():
+    try:
+        respuesta = github_api.comprobar_token()
+    except RuntimeError as error:
+        return {"valido": False, "mensaje": str(error)}
+
+    if respuesta.status_code != 200:
+        return {
+            "valido": False,
+            "mensaje": f"Token no válido. GitHub respondió {respuesta.status_code}: {_mensaje_api(respuesta)}",
+        }
+
+    try:
+        datos = respuesta.json()
+    except ValueError:
+        datos = {}
+    cabeceras = getattr(respuesta, "headers", None) or {}
+    alcance = cabeceras.get("X-OAuth-Scopes") or cabeceras.get("x-oauth-scopes")
+
+    if alcance is None:
+        recomendacion = "Token válido (fine-grained). Revisa que solo tenga los permisos mínimos necesarios."
+        alcance_texto = ""
+    else:
+        alcance_texto = alcance.strip()
+        if "delete_repo" in alcance_texto:
+            recomendacion = "Token clásico con permiso delete_repo: cámbialo por uno fine-grained con permisos mínimos."
+        else:
+            recomendacion = f"Token válido. Permisos: {alcance_texto or 'ninguno'}"
+
+    return {
+        "valido": True,
+        "usuario": datos.get("login", "") if isinstance(datos, dict) else "",
+        "alcance": alcance_texto,
+        "recomendacion": recomendacion,
+    }
 
 
 @app.route("/tareas", methods=["GET"])

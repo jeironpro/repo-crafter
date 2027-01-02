@@ -193,6 +193,13 @@ botonesEliminaRepo.forEach(boton => {
         const nombre = boton.dataset.nombre;
 
         formularioElimina.action = `/elimina_repo/${nombre}`;
+        const inputConfirmar = document.getElementById("confirmar-elimina-nombre");
+        const botonConfirmar = document.getElementById("boton-confirmar-elimina-repo");
+        if (inputConfirmar) {
+            inputConfirmar.value = "";
+            inputConfirmar.dataset.esperado = nombre;
+        }
+        if (botonConfirmar) botonConfirmar.disabled = true;
         modalEliminaRepo.style.display = "flex";
     });
 });
@@ -230,3 +237,108 @@ const botonCerrarModalClonaRepo = document.getElementById('boton-cerrar-modal-cl
 botonCerrarModalClonaRepo.addEventListener("click", () => {
     modalClonaRepo.style.display = 'none';
 });
+
+
+// Confirmación por nombre para eliminar un repositorio
+const inputConfirmarElimina = document.getElementById("confirmar-elimina-nombre");
+const botonConfirmarElimina = document.getElementById("boton-confirmar-elimina-repo");
+if (inputConfirmarElimina && botonConfirmarElimina) {
+    inputConfirmarElimina.addEventListener("input", () => {
+        botonConfirmarElimina.disabled = inputConfirmarElimina.value.trim() !== (inputConfirmarElimina.dataset.esperado || "");
+    });
+}
+
+// Accesibilidad de modales: foco atrapado, Escape y devolución del foco
+(() => {
+    const FOCALIZABLES = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    let ultimoFoco = null;
+    let habiaModal = false;
+
+    function modalesAbiertos() {
+        return Array.from(document.querySelectorAll(".contenedor-modal"))
+            .filter(contenedor => {
+                const estilo = getComputedStyle(contenedor);
+                return estilo.display !== "none" && estilo.visibility !== "hidden" && !contenedor.hidden;
+            });
+    }
+
+    function modalCima() {
+        const abiertos = modalesAbiertos();
+        return abiertos[abiertos.length - 1] || null;
+    }
+
+    function enfocables(contenedor) {
+        return Array.from(contenedor.querySelectorAll(FOCALIZABLES))
+            .filter(elemento => elemento.offsetParent !== null || elemento === document.activeElement);
+    }
+
+    function enfocarPrimero(contenedor) {
+        const lista = enfocables(contenedor);
+        if (lista.length) {
+            lista[0].focus();
+        } else {
+            contenedor.setAttribute("tabindex", "-1");
+            contenedor.focus();
+        }
+    }
+
+    function revisarFoco() {
+        const abiertos = modalesAbiertos();
+        if (abiertos.length && !habiaModal) {
+            ultimoFoco = document.activeElement;
+            enfocarPrimero(abiertos[abiertos.length - 1]);
+        } else if (!abiertos.length && habiaModal) {
+            if (ultimoFoco && document.contains(ultimoFoco) && typeof ultimoFoco.focus === "function") {
+                ultimoFoco.focus();
+            }
+            ultimoFoco = null;
+        }
+        habiaModal = abiertos.length > 0;
+    }
+
+    const observador = new MutationObserver(revisarFoco);
+    observador.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["style", "hidden", "class"],
+    });
+    revisarFoco();
+
+    document.addEventListener("keydown", evento => {
+        const abiertos = modalesAbiertos();
+        if (!abiertos.length) return;
+        const modal = abiertos[abiertos.length - 1];
+
+        if (evento.key === "Escape") {
+            if (modal.classList.contains("confirmacion-modal")) return;
+            if (modal.id === "modal-archivos-repo" || modal.id === "modal-ver-archivo") return;
+            evento.preventDefault();
+            modal.style.display = "none";
+            return;
+        }
+
+        if (evento.key === "Tab") {
+            const lista = enfocables(modal);
+            if (!lista.length) {
+                evento.preventDefault();
+                return;
+            }
+            const primero = lista[0];
+            const ultimo = lista[lista.length - 1];
+            const activo = document.activeElement;
+            if (!modal.contains(activo)) {
+                evento.preventDefault();
+                primero.focus();
+                return;
+            }
+            if (evento.shiftKey && activo === primero) {
+                evento.preventDefault();
+                ultimo.focus();
+            } else if (!evento.shiftKey && activo === ultimo) {
+                evento.preventDefault();
+                primero.focus();
+            }
+        }
+    }, true);
+})();

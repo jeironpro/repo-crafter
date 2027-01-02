@@ -13,6 +13,8 @@ Contraseña de acceso: valor de --contrasena (por defecto "demo").
 import argparse
 import base64
 import os
+import tempfile
+from datetime import date, timedelta
 
 # Credenciales ficticias para arrancar sin .env ni configuración real
 os.environ.setdefault("GITHUB_USER", "usuario-demo")
@@ -20,6 +22,8 @@ os.environ.setdefault("GITHUB_EMAIL", "demo@example.invalid")
 os.environ.setdefault("GITHUB_TOKEN", "token-demo")
 os.environ.setdefault("APP_PASSWORD", "demo")
 os.environ.setdefault("SECRET_KEY", "clave-sesion-demo")
+os.environ.setdefault("REPO_CRAFTER_DATOS", tempfile.mkdtemp(prefix="rc-fake-datos-"))
+os.environ.setdefault("REPO_CRAFTER_REPOS", tempfile.mkdtemp(prefix="rc-fake-repos-"))
 
 import requests.adapters
 
@@ -81,6 +85,8 @@ def construir_repos(usuario):
         ("go", "cli"),
     ]
 
+    lenguajes = ["Python", "TypeScript", "JavaScript", "Go", "HTML"]
+
     repos = []
     for indice in range(32):
         if indice < len(fijos):
@@ -101,7 +107,8 @@ def construir_repos(usuario):
                 "description": f"Descripción de ejemplo para {nombre}",
                 "homepage": "" if privado else f"https://{usuario}.github.io/{nombre}",
                 "default_branch": "main",
-                "language": "Python",
+                "language": lenguajes[indice % len(lenguajes)],
+                "pushed_at": (date(2027, 1, 1) - timedelta(days=indice)).isoformat() + "T10:00:00Z",
                 "svn_url": f"https://github.com/{usuario}/{nombre}",
                 "ssh_url": f"git@github.com:{usuario}/{nombre}.git",
                 "owner": {"login": usuario},
@@ -113,7 +120,29 @@ def construir_repos(usuario):
 def instalar_falso_github(usuario, vacio=False):
     """Sustituye las salidas HTTP de github_api por respuestas locales."""
     repos = [] if vacio else construir_repos(usuario)
-    por_nombre = {repo["name"]: repo for repo in repos}
+
+    def buscar(nombre):
+        for repo in repos:
+            if repo["name"] == nombre:
+                return repo
+        return None
+
+    def crear_dict(nombre, privado=False):
+        return {
+            "name": nombre,
+            "full_name": f"{usuario}/{nombre}",
+            "private": privado,
+            "has_pages": False,
+            "topics": [],
+            "description": "",
+            "homepage": "",
+            "default_branch": "main",
+            "language": "Python",
+            "pushed_at": date(2027, 1, 1).isoformat() + "T10:00:00Z",
+            "svn_url": f"https://github.com/{usuario}/{nombre}",
+            "ssh_url": f"git@github.com:{usuario}/{nombre}.git",
+            "owner": {"login": usuario},
+        }
 
     plantillas_gitignore = [
         {"name": "Python.gitignore"},
@@ -137,6 +166,9 @@ def instalar_falso_github(usuario, vacio=False):
             inicio = (pagina - 1) * por_pagina
             return RespuestaFalsa(repos[inicio:inicio + por_pagina])
 
+        if url == "https://api.github.com/user" and metodo == "get":
+            return RespuestaFalsa({"login": usuario}, cabeceras={"X-OAuth-Scopes": "repo"})
+
         if url == github_api.GITIGNORE_REPO and metodo == "get":
             return RespuestaFalsa(plantillas_gitignore)
 
@@ -149,7 +181,7 @@ def instalar_falso_github(usuario, vacio=False):
         if url.startswith(prefijo):
             resto = url[len(prefijo):]
             nombre, _, sufijo = resto.partition("/")
-            repo = por_nombre.get(nombre)
+            repo = buscar(nombre)
             if repo is None:
                 return RespuestaFalsa({"message": "Not Found"}, status_code=404)
 
@@ -157,6 +189,8 @@ def instalar_falso_github(usuario, vacio=False):
                 return RespuestaFalsa({"Python": 12800, "HTML": 3200, "JavaScript": 900})
 
             if sufijo == "pages" and metodo == "get":
+                if repo.get("has_pages"):
+                    return RespuestaFalsa({"status": "built"})
                 return RespuestaFalsa({"message": "Not Found"}, status_code=404)
 
             if sufijo == "contents" and metodo == "get":
@@ -176,18 +210,49 @@ def instalar_falso_github(usuario, vacio=False):
 
             if sufijo == "topics" and metodo == "put":
                 nuevos = (kwargs.get("json") or {}).get("names", [])
-                return RespuestaFalsa({"names": nuevos})
+                repo["topics"] = list(nuevos)
+                return RespuestaFalsa({"names": repo["topics"]})
 
-            if sufijo == "" and metodo in {"patch", "delete"}:
-                return RespuestaFalsa({} if metodo == "patch" else None, status_code=204 if metodo == "delete" else 200)
+            if sufijo == "" and metodo == "patch":
+                datos = kwargs.get("json") or {}
+                nuevo_nombre = datos.get("name")
+                if nuevo_nombre and nuevo_nombre != repo["name"]:
+                    repo["name"] = nuevo_nombre
+                    repo["full_name"] = f"{usuario}/{nuevo_nombre}"
+                    repo["svn_url"] = f"https://github.com/{usuario}/{nuevo_nombre}"
+                    repo["ssh_url"] = f"git@github.com:{usuario}/{nuevo_nombre}.git"
+                if "description" in datos:
+                    repo["description"] = datos["description"] or ""
+                if "homepage" in datos:
+                    repo["homepage"] = datos["homepage"] or ""
+                if "private" in datos:
+                    repo["private"] = bool(datos["private"])
+                return RespuestaFalsa(repo)
 
-            if sufijo in {"pages", "fork"} and metodo in {"post", "delete"}:
-                return RespuestaFalsa({}, status_code=204 if metodo == "delete" else 201)
+            if sufijo == "" and metodo == "delete":
+                repos.remove(repo)
+                return RespuestaFalsa(None, status_code=204)
+
+            if sufijo == "pages" and metodo == "post":
+                repo["has_pages"] = True
+                return RespuestaFalsa({}, status_code=201)
+
+            if sufijo == "pages" and metodo == "delete":
+                repo["has_pages"] = False
+                return RespuestaFalsa(None, status_code=204)
+
+            if sufijo == "fork" and metodo == "post":
+                return RespuestaFalsa({}, status_code=201)
 
             return RespuestaFalsa({"message": "No encontrado en datos falsos"}, status_code=404)
 
         if url == github_api.API_GITHUB and metodo == "post":
-            return RespuestaFalsa({"name": (kwargs.get("json") or {}).get("name", "nuevo")}, status_code=201)
+            datos = kwargs.get("json") or {}
+            nombre = datos.get("name", "nuevo")
+            nuevo = crear_dict(nombre, privado=bool(datos.get("private")))
+            nuevo["description"] = datos.get("description") or ""
+            repos.append(nuevo)
+            return RespuestaFalsa(nuevo, status_code=201)
 
         raise AssertionError(f"URL no soportada en datos falsos: {metodo.upper()} {url}")
 
